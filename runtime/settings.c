@@ -71,6 +71,13 @@ static void parse_line(const char *line) {
         else strlcpy(g_settings.mod, val, sizeof g_settings.mod);
         return;
     }
+    if (!strcmp(key, "multiplayer_room") || !strcmp(key, "multiplayer_peers") || !strcmp(key, "player_id")) {  // (may be empty)
+        if (sscanf(line, " %63[^= ] = %1099[^\r\n]", key, val) != 2) val[0] = 0;
+        if (!strcmp(key, "multiplayer_room")) strlcpy(g_settings.multiplayer_room, val, sizeof g_settings.multiplayer_room);
+        else if (!strcmp(key, "player_id")) strlcpy(g_settings.player_id, val, sizeof g_settings.player_id);
+        else strlcpy(g_settings.multiplayer_peers, val, sizeof g_settings.multiplayer_peers);
+        return;
+    }
     if (!strcmp(key, "fullscreen")) g_settings.fullscreen = atoi(val) != 0;
     else if (!strcmp(key, "fps")) g_settings.fps = atoi(val) == 120 ? 120 : atoi(val) == 60 ? 60 : 30;
     else if (!strcmp(key, "render_height")) g_settings.res_height = atoi(val) >= 360 && atoi(val) <= 4320 ? atoi(val) : 0;
@@ -128,6 +135,7 @@ static void parse_line(const char *line) {
     else if (!strcmp(key, "vertex_read")) g_settings.vertex_read = !strcmp(val, "direct") ? VREAD_DIRECT : !strcmp(val, "copy") ? VREAD_COPY : VREAD_AUTO;
     else if (!strcmp(key, "dpad_move")) g_settings.dpad_move = atoi(val) != 0;
     else if (!strcmp(key, "wild_battle")) g_settings.wild_battle = atoi(val) != 0;
+    else if (!strcmp(key, "multiplayer")) g_settings.multiplayer = atoi(val) != 0;
     else if (!strcmp(key, "skip_controller")) g_settings.skip_controller = atoi(val) != 0;
     else bind_settings_load(key, val);  // bind_pad_* / bind_key_*: runtime/hle/bindings.c
 }
@@ -271,6 +279,10 @@ void settings_save(void) {
     fprintf(f, "wild_battle = %d\n", g_settings.wild_battle);
     fprintf(f, "skip_controller = %d\n", g_settings.skip_controller);
     fprintf(f, "game_lang = %s\n", g_settings.game_lang);
+    fprintf(f, "multiplayer = %d\n", g_settings.multiplayer);
+    fprintf(f, "multiplayer_room = %s\n", g_settings.multiplayer_room);
+    fprintf(f, "multiplayer_peers = %s\n", g_settings.multiplayer_peers);
+    fprintf(f, "player_id = %s\n", g_settings.player_id);
     bind_settings_save(f);
     fclose(f);
 }

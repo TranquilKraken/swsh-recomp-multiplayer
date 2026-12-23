@@ -82,6 +82,10 @@ typedef struct {
     bool wild_battle;    // touching a wild Pokémon starts a battle, then the capture (runtime/hle/wildbattle.c)
     bool skip_controller;  // no controller screen at start: straight to the Game Freak logo (runtime/hle/controller_skip.c)
     char game_lang[8];   // the game's language code ("en-US", "es"...: runtime/mods.c game_language)
+    bool multiplayer;    // play with others over the virtual network (runtime/vnet.h; next start)
+    char multiplayer_room[64];    // players see each other when this is the same
+    char multiplayer_peers[512];  // "host[:port], ...": friends outside the LAN
+    char player_id[33];           // this install among the others, 32 hex digits (runtime/player.h makes it)
     char mod[1024];      // the active mods (mods/<name>/), '|' between them, the first one's files win; empty = none (runtime/mods.h)
 } Settings;
 

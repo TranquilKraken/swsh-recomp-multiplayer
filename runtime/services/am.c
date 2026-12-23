@@ -5,6 +5,7 @@
 #include "../mods.h"
 #include "../hle.h"
 #include "../ipc.h"
+#include "../player.h"
 
 #define AM_NO_MESSAGE MAKE_RESULT(128, 3)
 #define AM_NO_DATA MAKE_RESULT(128, 2)
@@ -133,8 +134,6 @@ static Service *new_am_storage(const void *data, uint64_t size) {
     return service_new("IStorage", am_storage, st);
 }
 
-extern const uint8_t g_user_id[16];
-
 const char *g_game_version = "1.0.0";  // the set-up game's version (runtime/gamesetup.c game_version)
 
 static void application_functions(Service *s, IpcReq *req, IpcResp *resp) {
@@ -145,7 +144,7 @@ static void application_functions(Service *s, IpcReq *req, IpcResp *resp) {
             uint8_t p[0x88] = {0};
             *(uint32_t *)p = 0xC79497CA;
             *(uint32_t *)(p + 4) = 1;
-            memcpy(p + 8, g_user_id, 16);
+            memcpy(p + 8, player_user_id(), 16);
             preselected_popped = true;
             ipc_return_object(resp, new_am_storage(p, sizeof p));
         } else {

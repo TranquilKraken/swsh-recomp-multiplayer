@@ -1,7 +1,8 @@
 // SwSh Recomp start screen (from Let's Go Recomp 0.6.0's): a launcher's window (no system frame, taller than wide) with a sidebar - the project's
 // icon, the pages, Play - and the page beside it: Game (the game files - picked once, set up and recompiled here:
 // runtime/gamesetup.c - and the game options), Graphics (the window, then the F12 menu's graphics page:
-// runtime/ui/settings_ui.mm), Image and sound (the same as the F12 menu's), Controls (keyboard / mouse) and Mods
+// runtime/ui/settings_ui.mm), Image and sound (the same as the F12 menu's), Controls (keyboard / mouse),
+// Multiplayer (runtime/ui/multiplayer_ui.mm) and Mods
 // (mods/: game files replaced, a translation for one; installed from a downloaded file: runtime/mods.c). The look is
 // the F12 menu's. In English, or in Portuguese when the system's language is (LARECOMP_LANG=en|pt
 // chooses; the shared pages speak Russian too). The choices go to larecomp.ini (settings.c; bind_key_* from
@@ -22,6 +23,8 @@
 #include "imgui_internal.h"
 #include "imgui_impl_vulkan.h"
 #include "imgui_impl_sdl3.h"
+#include "multiplayer_ui.h"
+#include "osk.h"
 #include "settings_ui.h"
 
 extern "C" {
@@ -453,7 +456,7 @@ extern "C" void launcher_lg_run(const char *root) {
     long shot_at = getenv("LARECOMP_LAUNCHER_SHOT") ? atol(getenv("LARECOMP_LAUNCHER_SHOT")) : 0, frame = 0;
     bool autoplay = getenv("LARECOMP_LAUNCHER_AUTOPLAY") != NULL, play = false;
     const char *keys_test = getenv("LARECOMP_LAUNCHER_KEYS");
-    enum { TAB_GAME, TAB_GRAPHICS, TAB_IMAGE, TAB_CONTROLS, TAB_MODS, NTABS };
+    enum { TAB_GAME, TAB_GRAPHICS, TAB_IMAGE, TAB_CONTROLS, TAB_MULTIPLAYER, TAB_MODS, NTABS };
     int tab = getenv("LARECOMP_LAUNCHER_TAB") ? atoi(getenv("LARECOMP_LAUNCHER_TAB")) : keys_test ? TAB_CONTROLS : TAB_GAME;
     if (keys_test && atoi(keys_test) > 0) bind_capture_begin(BIND_DEV_KEY, atoi(keys_test));
     if (getenv("LARECOMP_SETUP_DIR")) setup_start(getenv("LARECOMP_SETUP_DIR"));
@@ -463,6 +466,7 @@ extern "C" void launcher_lg_run(const char *root) {
     const ImVec4 side_bg(1, 1, 1, 0.55f), gold(0.07f, 0.42f, 0.88f, 1), gold_hover(0.16f, 0.52f, 0.97f, 1),
         gold_text(1, 1, 1, 1);
 
+    int shown_tab = tab;  // (the page drawn last)
     while (!play) {
         menu_apply_window_requests(win);
         SDL_Event e;
@@ -518,8 +522,8 @@ extern "C" void launcher_lg_run(const char *root) {
         // (the 60 fps mode: runtime/hle/swsh60.c knows the build; before the game files are set up, offered)
         bool known = !setup_ready() || swsh60_supported("extracted/exefs");
         const char *names[NTABS] = {T("Game", "Jogo"), T("Graphics", "Gráficos"), T("Image and sound", "Imagem e som"),
-                                    T("Controls", "Controles"), "Mods"};
-        ui_tabs_begin(&tab, NTABS);  // (L1 / R1 on a controller: the page before / after)
+                                    T("Controls", "Controles"), T("Multiplayer", "Multijogador"), "Mods"};
+        if (!ui_text_busy()) ui_tabs_begin(&tab, NTABS);  // (L1 / R1 on a controller: the page before / after)
 
         ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
         ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
@@ -561,7 +565,8 @@ extern "C" void launcher_lg_run(const char *root) {
             for (int t = 0; t < NTABS; t++) {
                 ImVec2 a = ImGui::GetCursorScreenPos(), b(a.x + ImGui::GetContentRegionAvail().x, a.y + row_h);
                 ImGui::PushID(t);
-                if (ImGui::InvisibleButton("##nav", ImVec2(b.x - a.x, row_h))) tab = t;
+                // (EnableNav: without it the pages can't be reached with the keyboard alone)
+                if (ImGui::InvisibleButton("##nav", ImVec2(b.x - a.x, row_h), ImGuiButtonFlags_EnableNav)) tab = t;
                 ImGui::PopID();
                 ImDrawList *dl = ImGui::GetWindowDrawList();
                 bool hot = ui_hot(a, b);
@@ -679,14 +684,20 @@ extern "C" void launcher_lg_run(const char *root) {
                 ui_page_image_sound();
             } else if (tab == TAB_CONTROLS) {
                 keys_section();
+            } else if (tab == TAB_MULTIPLAYER) {
+                // (just opened with the keyboard or a controller: the cursor on its first setting, as in the F12 menu)
+                if (shown_tab != tab && ImGui::GetIO().NavVisible) ImGui::SetKeyboardFocusHere();
+                ui_page_multiplayer_settings();
             } else {
                 mods_section(win, inst);
             }
+            shown_tab = tab;
             ui_page_end();
         }
         ImGui::EndChild();
         ImGui::PopStyleVar();
         ImGui::End();
+        osk_draw(fonts.big, s);  // (typing with a controller: the Multiplayer page's fields)
 
         ui_frame_end();
         ImGui::Render();

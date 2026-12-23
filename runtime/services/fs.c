@@ -791,15 +791,20 @@ static void filesystem(Service *s, IpcReq *req, IpcResp *resp) {
     }
 }
 
-static Service *open_host_fs(const char *sub) {
-    HostFs *fs = calloc(1, sizeof *fs);
+// The path of a file or folder in the running game's save.
+void fs_save_path(char *out, size_t cap, const char *sub) {
     if (getenv("LARECOMP_SAVE_DIR")) g_save_dir = getenv("LARECOMP_SAVE_DIR");  // test runs use a scratch copy
     // Pikachu, Sword and Shield keep their own folder (like the Switch, a save per game); Eevee keeps save/.
     const char *own = g_program_id == 0x010003F003A34000ull ? "save-pikachu"
                     : g_program_id == 0x0100ABF008968000ull ? "save-sword"
                     : g_program_id == 0x01008DB008C2C000ull ? "save-shield" : NULL;
     if (getenv("LARECOMP_SAVE_DIR") || strcmp(g_save_dir, "save")) own = NULL;
-    snprintf(fs->root, sizeof fs->root, "%s/%s", own ? own : g_save_dir, sub);
+    snprintf(out, cap, "%s/%s", own ? own : g_save_dir, sub);
+}
+
+static Service *open_host_fs(const char *sub) {
+    HostFs *fs = calloc(1, sizeof *fs);
+    fs_save_path(fs->root, sizeof fs->root, sub);
     char cmd[1200];
     snprintf(cmd, sizeof cmd, "%s", fs->root);
     for (char *q = cmd + 1; *q; q++)

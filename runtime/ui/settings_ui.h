@@ -52,8 +52,9 @@ bool ui_combo(const char *id, int *v, const char *const *items, int n);
 bool ui_toggle(const char *id, const char *label, float x, bool *v);  // a ui_row with Off / On
 // A number in a ui_row: a slim track with its knob, the value at the row's right end; left / right step by `step`
 bool ui_slider(const char *id, float *v, float lo, float hi, const char *fmt, float step);
-// A value in a ui_row that is clicked (a key binding): the text centred, `col` its colour (0: the text's)
-bool ui_value_button(const char *id, const char *text, ImU32 col);
+// A value in a ui_row that is clicked (a key binding): the text centred, `col` its colour (0: the text's). flags:
+// ImGuiButtonFlags_EnableNav lets the keyboard and the controller reach it (off by default for an InvisibleButton)
+bool ui_value_button(const char *id, const char *text, ImU32 col, ImGuiButtonFlags flags = 0);
 // A button as a pill on the grid: its left end on the rows' left end, its text on the text column (width 0: the
 // text's, -1: the whole row)
 bool ui_button(const char *label, float width = 0);

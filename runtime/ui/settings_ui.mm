@@ -268,7 +268,13 @@ bool g_ui_tips_in_box;
 void ui_tip(const char *text) {
     bool hov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
     if (hov || ImGui::IsItemFocused()) g_tip_now = text;
-    if (hov && !g_ui_tips_in_box) ImGui::SetTooltip("%s", text);
+    if (hov && !g_ui_tips_in_box && ImGui::BeginTooltip()) {
+        // (wrapped: the start screen is narrow, and a long line ran past the window's edge)
+        ImGui::PushTextWrapPos(ImGui::GetIO().DisplaySize.x * 0.6f);
+        ImGui::TextUnformatted(text);
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
+    }
 }
 const char *ui_tip_last(void) { return g_tip_last; }
 
@@ -415,10 +421,10 @@ bool ui_slider(const char *id, float *v, float lo, float hi, const char *fmt, fl
     return *v != old;
 }
 
-bool ui_value_button(const char *id, const char *text, ImU32 col) {
+bool ui_value_button(const char *id, const char *text, ImU32 col, ImGuiButtonFlags flags) {
     ImVec2 p = ImGui::GetCursorScreenPos();
     float w = ImGui::CalcItemWidth(), h = ImGui::GetFrameHeight();
-    bool hit = ImGui::InvisibleButton(id, ImVec2(w, h));
+    bool hit = ImGui::InvisibleButton(id, ImVec2(w, h), flags);
     ImVec2 ts = ImGui::CalcTextSize(text);
     ImGui::GetWindowDrawList()->AddText(ImVec2(p.x + (w - ts.x) * 0.5f, p.y + (h - ts.y) * 0.5f),
                                         col ? col : ImGui::GetColorU32(ImGuiCol_Text), text);

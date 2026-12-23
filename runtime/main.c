@@ -9,7 +9,9 @@
 #include "paths.h"
 #include "settings.h"
 #include "hle.h"
+#include "player.h"
 #include "kernel.h"
+#include "vnet.h"
 
 const char *g_romfs_dir;
 
@@ -114,12 +116,19 @@ static void teardown(void) {
     int n = 0;
     for (const ResetFn *p = start; p < stop; p++)
         if (*p) { (*p)(); n++; }
+    vnet_stop();
     kernel_reset();
     if (!plat_reset_guest(GUEST_LO, GUEST_HI)) FATAL("cannot reset guest memory\n");
     backend_guest_memory_reset();
     g_nmodules = 0;
     g_reboot = RT_REBOOT_NONE;
     LOG("[reboot] game torn down in %llums (%d reset hooks)\n", (unsigned long long)((plat_now_ns() - t0) / 1000000), n);
+}
+
+static void start_multiplayer(void) {
+    if (!g_settings.multiplayer) return;
+    player_use_own_id();
+    vnet_start(&(VnetConfig){.room = g_settings.multiplayer_room, .peers = g_settings.multiplayer_peers, .lan_discovery = true});
 }
 
 static void boot(const char *root) {
@@ -133,6 +142,7 @@ static void boot(const char *root) {
     if (!gamelib_load(root, why, sizeof why)) FATAL("%s\n", why);
     loader_load(exefs);
     { extern void settings_load(void); settings_load(); }
+    start_multiplayer();
     kernel_init();
     dispatch_init();
 

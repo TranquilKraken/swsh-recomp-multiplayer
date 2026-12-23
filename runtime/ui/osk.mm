@@ -22,7 +22,7 @@ static struct {
     char *buf;                       // ... and its buffer (static in every caller: written on OK)
     size_t size;
     ImGuiInputTextFlags flags;
-    char text[128], title[96];
+    char text[512], title[96];     // (as long as the longest field, or OK would cut its end off)
     bool appearing, nav_kbd_off;
     ImGuiID done_field;              // answered: reported by that field's next ui_input_text
     int done, done_frame;            // 1 OK, -1 cancelled; when (a field gone by then never hears of it)

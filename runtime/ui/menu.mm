@@ -18,6 +18,7 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "imgui_impl_vulkan.h"
+#include "multiplayer_ui.h"
 #include "osk.h"
 #include "settings_ui.h"
 extern "C" bool vk_imgui_backend_init(void);  // runtime/nvn/vulkan/imgui_glue.cpp
@@ -41,7 +42,8 @@ bool input_finger_cursor(float *x, float *y, bool *down);  // runtime/hle/input.
 // ------------------------------------------------------------------ state shared with the main thread
 static std::atomic<bool> g_open{false};  // the "close the game?" question is up
 static std::atomic<bool> g_cfg{false};   // the F12 settings are up
-static int g_cfg_tab;                    // the F12 settings' tab: graphics, image and sound (render thread)
+enum { CFG_GRAPHICS, CFG_IMAGE, CFG_MULTIPLAYER, CFG_TABS };
+static int g_cfg_tab;                    // the F12 settings' tab, CFG_* (render thread)
 static std::atomic<bool> g_want_fullscreen_apply{false};
 
 struct QEvent {
@@ -81,7 +83,8 @@ static void set_cfg(bool open) {
 extern "C" void menu_test_open(void) {
     const char *pg = getenv("LARECOMP_MENU_PAGE");
     if (!pg) { set_open(true); return; }
-    g_cfg_tab = atoi(pg) == 1 ? 1 : 0;
+    int tab = atoi(pg);
+    g_cfg_tab = tab > 0 && tab < CFG_TABS ? tab : CFG_GRAPHICS;
     set_cfg(true);
 }
 
@@ -474,12 +477,13 @@ static void cfg_draw(ImGuiIO &io, float scale) {
     // the title, and the tabs at its right as pills between L and R (a click picks one too)
     ui_title(g_menu_font, M("Settings", "Configurações", "Настройки"));
     ImVec2 t0 = ImGui::GetItemRectMin(), t1 = ImGui::GetItemRectMax();
-    if (!popup) ui_tabs_begin(&g_cfg_tab, 2);
+    if (!popup) ui_tabs_begin(&g_cfg_tab, CFG_TABS);
     {
         // (Let's Go Recomp's third tab, Advanced, holds its motion vectors and SSAO / GI views: not here)
-        const char *names[] = {M("Graphics", "Gráficos", "Графика"), M("Image and sound", "Imagem e som", "Изображение и звук")};
-        float pad = fh * 0.55f, gap = st.ItemSpacing.x, chip = fh * 0.95f, w[2], total = chip * 2 + gap * 3;
-        for (int t = 0; t < 2; t++) total += w[t] = ImGui::CalcTextSize(names[t]).x + pad * 2;
+        const char *names[CFG_TABS] = {M("Graphics", "Gráficos", "Графика"), M("Image and sound", "Imagem e som", "Изображение и звук"),
+                                       M("Multiplayer", "Multijogador", "Сетевая игра")};
+        float pad = fh * 0.55f, gap = st.ItemSpacing.x, chip = fh * 0.95f, w[CFG_TABS], total = chip * 2 + gap * (CFG_TABS + 1);
+        for (int t = 0; t < CFG_TABS; t++) total += w[t] = ImGui::CalcTextSize(names[t]).x + pad * 2;
         float x = wp.x + ws.x - st.WindowPadding.x - total, y = (t0.y + t1.y) * 0.5f;
         auto shoulder = [&](float cx, const char *k) {  // L / R: a dark rounded chip
             ImVec2 a(cx, y - fh * 0.36f), b(cx + chip, y + fh * 0.36f), ks = ImGui::CalcTextSize(k);
@@ -489,7 +493,7 @@ static void cfg_draw(ImGuiIO &io, float scale) {
         shoulder(x, "L");
         x += chip + gap;
         ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
-        for (int t = 0; t < 2; t++) {
+        for (int t = 0; t < CFG_TABS; t++) {
             ImVec2 a(x, y - fh * 0.5f), b(x + w[t], y + fh * 0.5f);
             ImGui::SetCursorScreenPos(a);
             ImGui::PushID(t);
@@ -512,7 +516,11 @@ static void cfg_draw(ImGuiIO &io, float scale) {
         float pad_y = ui_inset() * 0.75f;
         ImVec2 a = ImGui::GetCursorScreenPos(), b(wp.x + ws.x - st.WindowPadding.x, a.y + ImGui::GetTextLineHeight() * 2 + pad_y * 2);
         const char *d = ui_tip_last();
-        description(dl, a, b, pad_y, d ? d : M("Changes apply at once and are saved when this menu closes. Left / right change the highlighted setting.",
+        description(dl, a, b, pad_y, d ? d
+                    : g_cfg_tab == CFG_MULTIPLAYER ? M("Who is connected, and the address to give a friend.",
+                                                       "Quem está conectado e o endereço para passar a um amigo.",
+                                                       "Кто подключён и какой адрес дать другу.")
+                    : M("Changes apply at once and are saved when this menu closes. Left / right change the highlighted setting.",
                                         "As mudanças valem na hora e são salvas ao fechar este menu. Esquerda / direita mudam a opção destacada.",
                                         "Изменения применяются сразу и сохраняются при закрытии меню. Влево / вправо — изменить выбранный параметр."));
         ImGui::Dummy(ImVec2(b.x - a.x, b.y - a.y + 16 * scale - st.ItemSpacing.y));  // (16 px to the page, as above the box)
@@ -526,8 +534,9 @@ static void cfg_draw(ImGuiIO &io, float scale) {
     static int shown = -1;  // (another page: the cursor on its first setting)
     if (shown != g_cfg_tab && shown >= 0 && GImGui->NavCursorVisible) ImGui::SetKeyboardFocusHere();
     shown = g_cfg_tab;
-    if (g_cfg_tab == 0) ui_page_graphics(ui_graphics_x(NULL, 0), known);
-    else ui_page_image_sound();
+    if (g_cfg_tab == CFG_GRAPHICS) ui_page_graphics(ui_graphics_x(NULL, 0), known);
+    else if (g_cfg_tab == CFG_IMAGE) ui_page_image_sound();
+    else ui_page_multiplayer_status();
     ui_page_end();
     ImGui::PopID();
 
