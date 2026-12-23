@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.3-mp1 (2026-12-23)
+
+An unofficial version, based on 0.3.3.
+
+### Added
+- **Multiplayer between copies of this version** (test version): the game's local communication over the home network or
+  the internet. Link Trades work between two copies on one PC; nothing else is tested yet.
+- A **Multiplayer** page on the start screen (on / off, room name, a friend's address) and a tab in the F12 menu that
+  shows who is connected. Off by default.
+
+### Fixes
+- The game no longer freezes when it tries to show one of the console's own error messages (a partner who leaves in the
+  middle of a trade).
+- The start screen's pages can be reached with the keyboard, and long tooltips no longer run off the window.
+
 ## 0.3.3 (2026-11-21)
 
 ### Fixes

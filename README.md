@@ -1,3 +1,68 @@
+# SwSh Recomp Multiplayer
+
+> [!NOTE]
+> **An unofficial version of [SwSh Recomp](https://github.com/raulzrrs/swsh-recomp) by raulzrrs**, with multiplayer
+> between copies of the port added. The port itself is the work of raulzrrs and the projects it is built on: see
+> [Credits](#credits). It is not made or endorsed by them. Report problems with this version here, not to them.
+
+## Multiplayer (test version)
+
+Trade with friends through Y-Comm's local communication, on the same home network or over the internet. It connects
+copies of this version directly to each other. It does not connect to Nintendo's servers.
+
+1. On the start screen, open **Multiplayer** and turn it on. Everyone enters the same **room name**.
+2. On the same home network, that's all. Over the internet, one of you also enters the other's address: the
+   [Tailscale](https://tailscale.com) address shown on that page, or a public one with UDP port 27770 forwarded.
+3. Press **Play**. If Windows asks, allow the game on your network. **F12** > **Multiplayer** shows who is connected.
+4. In the game, open Y-Comm and use local communication.
+
+**Tested:** Link Trades between two copies on one PC, with *Sword*. **Not tested yet:** two separate PCs, Tailscale, Link
+Battles, Max Raid Battles, *Shield*. Save in the game before you try it.
+
+**Only play with people you trust.** The room name keeps groups apart, but it isn't a password, and what is sent between
+players isn't encrypted by the game (Tailscale encrypts its own connections).
+
+**To install with Recomp Launcher**, add this repository's link. It installs beside the original SwSh Recomp, with saves
+and settings of its own.
+
+### What this version adds
+
+Based on SwSh Recomp **0.3.3**. Everything below is new or changed here; everything else is the original.
+
+**For players**
+- Local communication between copies of this version, over a home network or the internet. The original has no
+  multiplayer.
+- A **Multiplayer** page on the start screen: on / off, room name, a friend's address, and your own addresses to copy.
+  Off by default.
+- A **Multiplayer** tab in the F12 menu that shows who is connected.
+- Each install gets a random player ID, and your character's name from the save is the name other copies are given. In
+  the original every copy has the same identity, so two could not tell each other apart. The ID is kept in
+  `larecomp.ini`: don't share that file.
+- The game no longer freezes when it tries to show one of the console's connection error messages. The message goes to
+  the log instead.
+- The start screen's page list works with the keyboard, its text fields open the on-screen keyboard with a controller,
+  and long descriptions wrap instead of running off the window.
+
+**In the code**
+
+| Part | Files |
+|---|---|
+| Virtual network: finds the other copies and carries the game's packets between them over UDP | `runtime/vnet.c` |
+| Local wireless: hosting, finding, joining and leaving a session | `runtime/ldn_network.c`, `runtime/services/ldn.c` |
+| The console's sockets and network status services | `runtime/services/bsd.c`, `runtime/services/network.c` |
+| Player ID and name | `runtime/player.c`, used by `runtime/services/acc.c` and `am.c` |
+| Error messages that no longer freeze the game | `runtime/hle/err.c` |
+| Multiplayer page and tab | `runtime/ui/multiplayer_ui.mm`, with changes to the other files in `runtime/ui` |
+| Settings and startup | `runtime/settings.c`, `runtime/main.c`, `runtime/services/fs.c`, `Makefile` |
+| Tests, without the game: `tests/runtime/vnet_test.sh` | `tests/runtime` |
+
+**The release zip** is the original 0.3.3 release with `SwShRecomp.exe`, `lasrecomp.dll.a` and `README.txt` replaced.
+[Compare the source with the original](https://github.com/raulzrrs/swsh-recomp/compare/main...TranquilKraken:swsh-recomp-multiplayer:main).
+
+The rest of this page is the original project's, except for the credits added for this version.
+
+---
+
 # SwSh Recomp
 
 A native Windows port of **Pokémon Sword** and **Pokémon Shield** (Nintendo Switch), made by **static
@@ -107,7 +172,7 @@ links what was prepared; what isn't in the game files is still compiled when fir
   update, which the game must be set up from. `.nsp` / `.nca` packages are not opened
 - Memory use grows slowly over long sessions (being investigated)
 - Only tested on an NVIDIA GPU (RTX 3080): AMD, Intel and integrated GPUs are not tested yet; reports are welcome
-- Online features (raids with other players, trades, Y-Comm) are not supported
+- Nintendo's online services are not supported; for playing with friends, see [Multiplayer](#multiplayer-test-version)
 
 Crashes: please open an issue with `lasrecomp.log` ([CONTRIBUTING.md](CONTRIBUTING.md)). What changed in each
 release: [CHANGELOG.md](CHANGELOG.md).
@@ -122,6 +187,15 @@ known issues, the study of how other Switch recomp ports handle shaders); how ea
 
 ## Credits
 
+**For this version (multiplayer)**
+- **[SwSh Recomp](https://github.com/raulzrrs/swsh-recomp)** by **raulzrrs**: the port this version is a copy of. Its
+  full history is kept in this repository
+- **[switchbrew](https://switchbrew.org)**: documentation of the console's local wireless, sockets and network services
+- **[PKHeX](https://github.com/kwsch/PKHeX)** by **Kurt (kwsch)** and contributors: the save format, used to read the
+  character's name
+- Multiplayer by **[TranquilKraken](https://github.com/TranquilKraken)**, written with Claude Code (Anthropic)
+
+**The original project's credits**
 - **[LAS Recomp](https://github.com/peiikai/LASRecomp)** by **Peiikai**: the recompiler and runtime this port is
   built on
 - **[Let's Go Recomp](https://github.com/raulzrrs/letsgo-recomp)**: the Pokémon port this one was forked from, and its

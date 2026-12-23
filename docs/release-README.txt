@@ -1,5 +1,10 @@
-SwSh Recomp
-===========
+SwSh Recomp Multiplayer
+=======================
+
+An unofficial version of SwSh Recomp by raulzrrs, with multiplayer between copies of this version added (test version).
+How to use it, and its source code: https://github.com/TranquilKraken/swsh-recomp-multiplayer
+Report multiplayer problems there, not to the original project. The rest of this file is the original project's.
+
 
 A native Windows port of Pokemon Sword and Pokemon Shield (Nintendo Switch) by static recompilation.
 Project page, full documentation and source code: https://github.com/raulzrrs/swsh-recomp
@@ -74,6 +79,9 @@ Legal
 Fan project, not affiliated with Nintendo, The Pokemon Company, Game Freak or Creatures. MIT licensed (LICENSE.txt),
 based on Let's Go Recomp (https://github.com/raulzrrs/letsgo-recomp) and LAS Recomp by Peiikai
 (LICENSE-LASRecomp.txt, https://github.com/peiikai/LASRecomp).
+This version is based on SwSh Recomp 0.3.3 by raulzrrs (https://github.com/raulzrrs/swsh-recomp), who did not make or
+endorse it. Multiplayer by TranquilKraken, written with Claude Code (Anthropic), using switchbrew's documentation
+(https://switchbrew.org) and PKHeX's description of the save format (https://github.com/kwsch/PKHeX).
 Bundled: SDL3 (zlib), FFmpeg (LGPL 2.1, built with only the decoders the game needs; source: https://ffmpeg.org),
 shaderc (Apache 2.0), libiconv (LGPL), Zig (MIT), the Baloo 2 font (SIL OFL 1.1, Baloo2-OFL.txt), and the
 GCC / MinGW-w64 runtime libraries (GPL with the runtime library exception).
