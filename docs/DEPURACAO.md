@@ -39,6 +39,7 @@ Tudo o que foi usado para diagnosticar o port. As variáveis de ambiente valem p
 |---|---|
 | Backtrace do crash | funções do jogo aparecem como `f_<endereço>`; `svcBreak` mostra o `nn::Result` |
 | `LARECOMP_VNET_TRACE=1` | cada pacote do jogo na rede virtual do multiplayer (`[vnet] sent` / `received`, endereço, porta e tamanho); a porta 1 é a rede sem fio local (`runtime/ldn_network.c`) |
+| `LARECOMP_STRING_TEST=1` | encena, a cada texto liberado, a corrida que derrubava as batalhas (`runtime/hle/stringpool.c`); com `LARECOMP_STRING_FIX=0` (correção desligada) o jogo cai em segundos |
 | `LARECOMP_THREAD_DUMP=<s>[,<repete s>]` | lista cada thread: svc em que está bloqueada, argumentos e pilha do guest |
 | `LARECOMP_TRACE_SVC=1` | loga cada chamada de sistema (muito volume) |
 | `LARECOMP_PROF_SVC=1` | a cada 2 s, por thread do guest: chamadas de sistema (`svc`), quantas e quanto tempo cada uma bloqueou (`[svcprof]`) |

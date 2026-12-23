@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds and runs vnet_test.c (discovery, room separation, players meeting through a shared friend, hostile packets),
 # net_services_test.c (the services the game talks to) ldn_test.c (local wireless between two
-# players) and player_test.c (the player's id and name).
+# players), player_test.c (the player's id and name) and stringpool_test.c (the fix for the game's shared texts).
 # Usage: tests/runtime/vnet_test.sh   (from the repository, with MSYS2 on PATH: docs/COMPILAR-WINDOWS.md)
 cd "$(dirname "$0")/../.." || exit 1
 mkdir -p build
@@ -15,6 +15,8 @@ W=build/ldn_test.exe
 clang $FLAGS $SANITIZE tests/runtime/ldn_test.c runtime/vnet.c -o $W $LIBS || exit 1
 P=build/player_test.exe
 clang $FLAGS $SANITIZE tests/runtime/player_test.c -o $P $LIBS || exit 1
+G=build/stringpool_test.exe
+clang $FLAGS $SANITIZE tests/runtime/stringpool_test.c -o $G $LIBS || exit 1
 OUT=build/vnet_test_out
 rm -rf $OUT && mkdir -p $OUT || exit 1
 # scenario <name> <client command...> [-- <echo arguments> ...]: every scenario has ports of its own, so all run at once
@@ -42,9 +44,11 @@ scenario "9 local wireless with lost packets, the guest" $W guest 28720 lossy &
 scenario "10 local wireless, damaged messages" $W fuzz &
 scenario "11 the player's id and name" $P &
 scenario "12 typed addresses" $T addresses &
+scenario "13 shared texts, the fix on" $G &
+scenario "14 shared texts, the fix off" $G nofix &
 wait
 cat "$OUT"/*.txt
 # Counted, so that a scenario that never ran is a failure too
 passed=$(ls "$OUT" | grep -c "\.passed$")
-echo "$passed of 12 scenarios passed"
-[ "$passed" = 12 ]
+echo "$passed of 14 scenarios passed"
+[ "$passed" = 14 ]

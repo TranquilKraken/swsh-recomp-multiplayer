@@ -47,6 +47,8 @@ void swsh60_configure(const char *exefs) {
     if (g_build) LOG("[swsh60] %s: 60 fps %s\n", g_build->name, g_on ? "on" : "off");
     extern void uimouse_configure(bool sword132);  // (runtime/hle/uimouse.c: the mouse in the menus)
     uimouse_configure(g_build == &k_builds[1]);
+    extern void stringpool_configure(bool sword132);  // (runtime/hle/stringpool.c: a crash in the game's shared strings)
+    stringpool_configure(g_build == &k_builds[1]);
 }
 
 bool swsh60_enabled(void) { return g_on; }

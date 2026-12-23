@@ -40,6 +40,7 @@ Based on SwSh Recomp **0.3.3**. Everything below is new or changed here; everyth
   `larecomp.ini`: don't share that file.
 - The game no longer freezes when it tries to show one of the console's connection error messages. The message goes to
   the log instead.
+- A crash in battles, often as a Poké Ball hits, is fixed (Sword 1.3.2). The original has it too.
 - The start screen's page list works with the keyboard, its text fields open the on-screen keyboard with a controller,
   and long descriptions wrap instead of running off the window.
 
@@ -52,6 +53,7 @@ Based on SwSh Recomp **0.3.3**. Everything below is new or changed here; everyth
 | The console's sockets and network status services | `runtime/services/bsd.c`, `runtime/services/network.c` |
 | Player ID and name | `runtime/player.c`, used by `runtime/services/acc.c` and `am.c` |
 | Error messages that no longer freeze the game | `runtime/hle/err.c` |
+| The battle crash fix: texts shared between the game's threads | `runtime/hle/stringpool.c`, turned on in `runtime/hle/swsh60.c` |
 | Multiplayer page and tab | `runtime/ui/multiplayer_ui.mm`, with changes to the other files in `runtime/ui` |
 | Settings and startup | `runtime/settings.c`, `runtime/main.c`, `runtime/services/fs.c`, `Makefile` |
 | Tests, without the game: `tests/runtime/vnet_test.sh` | `tests/runtime` |
