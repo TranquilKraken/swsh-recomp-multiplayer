@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.3-mp2 (2026-12-23)
+
+### Fixes
+- **A crash in battles, often as a Poke Ball hits** (upstream #26 and #11: "no function at 72bbd6b3a8", or an exception
+  accessing 0x18). The game frees a shared text while another thread is picking it up; the port now keeps it until the
+  last user is done. Sword 1.3.2 only.
+
+### For testers and developers
+- `LARECOMP_STRING_TEST=1` acts out that crash's cause at every freed text, `LARECOMP_STRING_FIX=0` turns the fix off,
+  and `tests/runtime/stringpool_test.c` tests it with real threads (docs/DEPURACAO.md).
+
 ## 0.3.3-mp1 (2026-12-23)
 
 An unofficial version, based on 0.3.3.
