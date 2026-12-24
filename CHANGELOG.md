@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.3-mp3 (2026-12-24)
+
+### Fixes
+- **A crash on the Pokemon screen with mods whose models or textures are bigger than the game's own.** The game gives a
+  shown Pokemon 13.5 MB and crashes when they are full; it can now borrow from the memory all its screens share (39.5 MB
+  to spare on the Pokemon screen, 13.4 MB in the Pokedex). Without such mods nothing changes. A big enough mod can still
+  run out. Sword 1.3.2 only.
+
+### Added
+- Crash reports end with a short summary: the version, the game, the active mods, and whether one of the game's heaps
+  ran out of memory shortly before (that last part: Sword 1.3.2 only).
+  Nothing is written to the log after it any more, so the end of the log is always the report.
+
+### For testers and developers
+- `LARECOMP_HEAP_FIX=0` turns the fix off, and `tests/runtime/gameheap_test.c` tests it (docs/DEPURACAO.md). Tested in
+  the game with one Pokemon's textures padded to 2 and 4 times their size, not yet with a real high-resolution mod.
+
 ## 0.3.3-mp2 (2026-12-23)
 
 ### Fixes
