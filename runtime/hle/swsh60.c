@@ -49,8 +49,11 @@ void swsh60_configure(const char *exefs) {
     uimouse_configure(g_build == &k_builds[1]);
     extern void stringpool_configure(bool sword132);  // (runtime/hle/stringpool.c: a crash in the game's shared strings)
     stringpool_configure(g_build == &k_builds[1]);
+    extern void gameheap_configure(bool sword132);  // (runtime/hle/gameheap.c: more room for models, and notices a full heap)
+    gameheap_configure(g_build == &k_builds[1]);
 }
 
+const char *swsh60_build_name(void) { return g_build ? g_build->name : NULL; }  // (the crash report)
 bool swsh60_enabled(void) { return g_on; }
 bool swsh60_known(void) { return g_build != NULL; }  // (the F12 menu: the 60 fps choice is offered)
 

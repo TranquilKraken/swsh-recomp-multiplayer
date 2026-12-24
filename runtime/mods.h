@@ -21,6 +21,8 @@ int mods_list(char names[][128], int max);
 const char *mods_dir_abs(void);
 // The active mods' romfs/ folders, the first one's files first (up to max). Returns how many.
 int mod_romfs_dirs(const char **out, int max);
+// The active mods' names, "<name> | <name>", or "none" ("not read yet" before the game's first file). For the crash report: only what is already known, no disk access.
+void mods_active_names(char *out, size_t cap);
 // path: a RomFS path ("bin/message/English/..."). True with the host file when an active mod replaces it (the first).
 bool mod_romfs_override(const char *path, char *out, size_t cap);
 // The language whose texts a mod replaces (its romfs/bin/message/<language>/), as a language code ("en-US"), or NULL

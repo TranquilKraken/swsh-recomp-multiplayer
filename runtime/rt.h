@@ -11,6 +11,7 @@
 // FATAL empties the queue first, then writes on its own thread, as the crash report does.
 void rt_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void rt_log_flush(void);
+void rt_log_close(void);  // for the crash report: flushes, then takes no more lines
 #define LOG(...) rt_log(__VA_ARGS__)
 #define FATAL(...) (rt_log_flush(), fprintf(stderr, "FATAL: " __VA_ARGS__), rt_fatal_trace())
 

@@ -38,6 +38,8 @@ Tudo o que foi usado para diagnosticar o port. As variáveis de ambiente valem p
 | Ferramenta | Uso |
 |---|---|
 | Backtrace do crash | funções do jogo aparecem como `f_<endereço>`; `svcBreak` mostra o `nn::Result` |
+| `LARECOMP_HEAP_FIX=0` | desliga o heap reserva dos modelos (`runtime/hle/gameheap.c`, só Sword 1.3.2): sem ele, um mod com modelos ou texturas maiores que os 13,5 MB do heap da tela Pokémon trava o jogo |
+| `crash summary:` (fim do relatório) | versão, jogo, mods ativos e se um heap do jogo ficou sem memória antes do crash (`runtime/hle/gameheap.c`, só Sword 1.3.2; cada falha também sai no log como `[gameheap] full`) |
 | `LARECOMP_VNET_TRACE=1` | cada pacote do jogo na rede virtual do multiplayer (`[vnet] sent` / `received`, endereço, porta e tamanho); a porta 1 é a rede sem fio local (`runtime/ldn_network.c`) |
 | `LARECOMP_STRING_TEST=1` | encena, a cada texto liberado, a corrida que derrubava as batalhas (`runtime/hle/stringpool.c`); com `LARECOMP_STRING_FIX=0` (correção desligada) o jogo cai em segundos |
 | `LARECOMP_THREAD_DUMP=<s>[,<repete s>]` | lista cada thread: svc em que está bloqueada, argumentos e pilha do guest |

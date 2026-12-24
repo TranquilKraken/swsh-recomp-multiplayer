@@ -107,6 +107,15 @@ int mod_romfs_dirs(const char **out, int max) {
     return n;
 }
 
+void mods_active_names(char *out, size_t cap) {
+    snprintf(out, cap, g_ndirs < 0 ? "not read yet" : "none");
+    size_t len = 0;
+    for (int i = 0; i < g_ndirs && len < cap; i++) {
+        const char *name = g_dirs[i] + strlen("mods/");  // "mods/<name>/...": the name alone, the rest is of no use to a reader
+        len += (size_t)snprintf(out + len, cap - len, "%s%.*s", i ? " | " : "", (int)strcspn(name, "/"), name);
+    }
+}
+
 bool mod_romfs_override(const char *path, char *out, size_t cap) {
     active_dirs();
     struct stat sb;

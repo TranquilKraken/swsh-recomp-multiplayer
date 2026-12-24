@@ -25,6 +25,7 @@ static uint64_t g_dropped;
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_more = PTHREAD_COND_INITIALIZER, g_done = PTHREAD_COND_INITIALIZER;
 static int g_mode;  // 0 not decided, 1 asynchronous, 2 synchronous
+static volatile bool g_closed;  // a crash report has begun
 static volatile size_t g_out;  // g_tail, readable without the lock (crash path)
 
 static void *writer(void *arg) {
@@ -63,7 +64,15 @@ static void start(void) {  // (under g_lock)
     atexit(rt_log_flush);
 }
 
+// The game's other threads run on while the error message is open, and wrote ~70 lines a second below the crash report:
+// launchers pass on only the end of the log, which must be the report. What was queued before is still written.
+void rt_log_close(void) {
+    g_closed = true;
+    rt_log_flush();
+}
+
 void rt_log(const char *fmt, ...) {
+    if (g_closed) return;
     char line[2048];
     va_list ap;
     va_start(ap, fmt);

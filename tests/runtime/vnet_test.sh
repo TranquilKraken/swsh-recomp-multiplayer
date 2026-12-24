@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds and runs vnet_test.c (discovery, room separation, players meeting through a shared friend, hostile packets),
 # net_services_test.c (the services the game talks to) ldn_test.c (local wireless between two
-# players), player_test.c (the player's id and name) and stringpool_test.c (the fix for the game's shared texts).
+# players), player_test.c (the player's id and name) stringpool_test.c (the fix for the game's shared texts)
+# and gameheap_test.c (more room for models, noticing a game heap that runs out).
 # Usage: tests/runtime/vnet_test.sh   (from the repository, with MSYS2 on PATH: docs/COMPILAR-WINDOWS.md)
 cd "$(dirname "$0")/../.." || exit 1
 mkdir -p build
@@ -17,6 +18,8 @@ P=build/player_test.exe
 clang $FLAGS $SANITIZE tests/runtime/player_test.c -o $P $LIBS || exit 1
 G=build/stringpool_test.exe
 clang $FLAGS $SANITIZE tests/runtime/stringpool_test.c -o $G $LIBS || exit 1
+H=build/gameheap_test.exe
+clang $FLAGS $SANITIZE tests/runtime/gameheap_test.c -o $H $LIBS || exit 1
 OUT=build/vnet_test_out
 rm -rf $OUT && mkdir -p $OUT || exit 1
 # scenario <name> <client command...> [-- <echo arguments> ...]: every scenario has ports of its own, so all run at once
@@ -46,9 +49,11 @@ scenario "11 the player's id and name" $P &
 scenario "12 typed addresses" $T addresses &
 scenario "13 shared texts, the fix on" $G &
 scenario "14 shared texts, the fix off" $G nofix &
+scenario "15 game heaps, more room for models" $H &
+scenario "16 game heaps, the fix off" $H nofix &
 wait
 cat "$OUT"/*.txt
 # Counted, so that a scenario that never ran is a failure too
 passed=$(ls "$OUT" | grep -c "\.passed$")
-echo "$passed of 14 scenarios passed"
-[ "$passed" = 14 ]
+echo "$passed of 16 scenarios passed"
+[ "$passed" = 16 ]

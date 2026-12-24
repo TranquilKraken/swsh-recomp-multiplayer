@@ -7,6 +7,8 @@
 
 #include "gamelib.h"
 #include "hle.h"
+#include "mods.h"
+#include "paths.h"
 
 typedef struct { const uint64_t *addrs; const GuestFn *fns; uint64_t count, lo, hi; } FnTable;
 static FnTable tables[GAMELIB_MAX_MODULES];
@@ -244,8 +246,21 @@ static const char *host_sym(uint64_t pc, uint64_t *offset) {
     return s ? s : plat_symbol(pc, offset);
 }
 
+// What a reader needs first, kept last: launchers pass on only the end of the log
+static void print_crash_summary(void) {
+    extern const char *swsh60_build_name(void);              // runtime/hle/swsh60.c
+    extern void gameheap_describe(char *out, size_t cap);    // runtime/hle/gameheap.c
+    const char *game = swsh60_build_name();
+    char mods[1024], memory[256];
+    mods_active_names(mods, sizeof mods);
+    gameheap_describe(memory, sizeof memory);
+    fprintf(stderr, "crash summary: " RT_APP_NAME " " RT_APP_VERSION ", %s\n", game ? game : "another version of the game");
+    fprintf(stderr, "  mods: %s\n", mods);
+    fprintf(stderr, "  memory: %s\n", memory);
+}
+
 void rt_fatal_trace(void) {
-    rt_log_flush();  // (the queued lines first: they say what led here)
+    rt_log_close();  // (the queued lines first: they say what led here)
     hhist_dump();
     fprintf(stderr, "host backtrace (guest functions are f_<addr>):\n");
     plat_print_backtrace();
@@ -256,6 +271,7 @@ void rt_fatal_trace(void) {
             fprintf(stderr, "  x%-2d %016llx  x%-2d %016llx  x%-2d %016llx  x%-2d %016llx\n", i, c->x[i], i + 1,
                     c->x[i + 1], i + 2, c->x[i + 2], i + 3, c->x[i + 3]);
     }
+    print_crash_summary();
     plat_fatal_notice();
     // our crash handler also catches SIGABRT: without this abort() re-entered it forever (a 5 GB log)
     signal(SIGABRT, SIG_DFL);
