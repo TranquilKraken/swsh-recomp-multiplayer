@@ -100,11 +100,51 @@ static void test_backup(bool fix) {
     check(backup_given(&m.model, MAKES_MODEL_HEAP, 0) == 0, "a new boot forgets the old screens' heap");
 }
 
+// A battle making one of its slots: the backup the slot gets
+static uint64_t slot_backup(const uint8_t *battle, Heap *slot, uint64_t maker, uint64_t backup) {
+    Cpu c = {0};
+    c.x[0] = (uint64_t)(uintptr_t)slot, c.x[3] = backup, c.x[19] = (uint64_t)(uintptr_t)battle, c.x[30] = maker;
+    init_hook(&c, HEAP_INIT);
+    return c.x[3];
+}
+
+// A battle with its two heaps, and a slot inside the second
+static void test_battle(bool fix) {
+    static struct { Heap main, slots; uint8_t before[64]; Heap slot; } m;
+    static _Alignas(8) uint8_t battle[0x300];
+    uint64_t main_heap = (uint64_t)(uintptr_t)&m.main, slots_heap = (uint64_t)(uintptr_t)&m.slots;
+    memcpy(battle + BATTLE_MAIN_HEAP, &main_heap, 8);
+    memcpy(battle + BATTLE_SLOTS_HEAP, &slots_heap, 8);
+    m.main.capacity = 109 << 20, m.main.used = 82 << 20;
+    m.slots.start = (uint64_t)(uintptr_t)m.before, m.slots.capacity = 134 << 20;
+    m.slot.capacity = 15 << 20;
+
+    for (int i = 0; i < 5; i++)
+        check(slot_backup(battle, &m.slot, MAKES_BATTLE_SLOT[i], 0) == (fix ? main_heap : 0),
+              fix ? "a battle's slot gets the battle's main heap" : "the fix off: a battle's slot gets no backup");
+    if (!fix) return;
+    check(slot_backup(battle, &m.slot, 0x7000961d84ull, 0) == 0, "the battle's other heaps get none");
+    check(slot_backup(battle, &m.slot, MAKES_BATTLE_SLOT[0], 0x1234) == 0x1234, "a backup the game chose for a slot is kept");
+    m.slots.capacity = 16;  // (`slot` is now past its end)
+    check(slot_backup(battle, &m.slot, MAKES_BATTLE_SLOT[0], 0) == 0, "a slot outside the slots' heap gets none");
+    m.slots.capacity = 134 << 20;
+    m.main.used = 107 << 20;
+    check(slot_backup(battle, &m.slot, MAKES_BATTLE_SLOT[0], 0) == slots_heap, "a nearly full main heap: the slots' heap instead");
+    memset(battle, 0, sizeof battle);
+    check(slot_backup(battle, &m.slot, MAKES_BATTLE_SLOT[0], 0) == 0, "a battle without its heaps: none");
+
+    // The reported crash: 36,012 bytes for a slot with 14.8 of 15 MB used, here with the last of it gone too
+    m.main.used = 82 << 20, m.slot.used = 15 << 20, m.slot.backup = main_heap;
+    check(allocate(&m.slot, 36012) == MEMORY && m.main.used == (82 << 20) + 36012, "a full slot borrows");
+    check(!strcmp(described(), "no game heap ran out"), "and that is no failure either");
+}
+
 int main(int argc, char **argv) {
     if (argc > 1 && !strcmp(argv[1], "nofix")) {
         putenv("LARECOMP_HEAP_FIX=0");
         gameheap_configure(true);
         test_backup(false);
+        test_battle(false);
         return g_failures_seen != 0;
     }
     Heap h = {.capacity = 27 << 19};  // 13.5 MB, the Pokemon screen's
@@ -133,5 +173,6 @@ int main(int argc, char **argv) {
     gameheap_reset();
     check(!strcmp(described(), "no game heap ran out"), "a new boot starts afresh");
     test_backup(true);
+    test_battle(true);
     return g_failures_seen != 0;
 }

@@ -10,6 +10,10 @@
 // from, which has 39.5 MB to spare under the Pokemon screen and 13.4 MB under the Pokedex. Nothing changes until the
 // 13.5 MB are full, which the game's own models never do (7.7 MB). LARECOMP_HEAP_FIX=0 turns this off.
 //
+// Battles have the same limit: each Pokemon in one is loaded into a slot of 15 MB. Two were measured at 7.3 and 8.0 MB,
+// but a player's slot ran out in a wild battle, with none of the bigger-model mods. A slot borrows from one of the two
+// heaps the battle gets for itself (battle_lender).
+//
 // The note: a NULL can also be harmless (the caller may have another plan). So the crash report tells how long before
 // the crash it was, and leaves the conclusion to the reader.
 //
@@ -32,6 +36,13 @@ void rt_call_original(Cpu *c, uint64_t addr);
 // Who makes the two heaps, as the return address of their call to HEAP_INIT
 #define MAKES_SCREENS_HEAP 0x70000015e4ull  // once, as the game starts: 87 MB, kept until it ends
 #define MAKES_MODEL_HEAP 0x7001612f50ull    // each time a screen with a Pokemon model opens (f_7001612ba0)
+
+// The Pokemon slots of a battle, all made by f_7000961cf0 with the battle in x19. The fifth is only in some battles.
+static const uint64_t MAKES_BATTLE_SLOT[] = {0x7000961eb4ull, 0x7000961f14ull, 0x7000961f74ull, 0x7000961fd8ull, 0x70009620fcull};
+
+// The battle's two heaps. Its caller makes them before the battle and still has them after the slots are gone.
+#define BATTLE_MAIN_HEAP 0x2b8   // 109 MB: the battle itself. What the game takes of it at the start leaves 27 or 2 MB
+#define BATTLE_SLOTS_HEAP 0x2c0  // 134 or 214 MB: the slots are cut from it. 8 MB are left in a usual battle
 
 #define HEAP_BACKUP 0x20
 #define HEAP_START 0x58
@@ -64,13 +75,38 @@ static bool heap_contains(uint64_t heap, uint64_t p) {
     return p >= start && p - start < R64(heap, HEAP_CAPACITY);
 }
 
+static bool makes_battle_slot(uint64_t maker) {
+    for (size_t i = 0; i < sizeof MAKES_BATTLE_SLOT / sizeof *MAKES_BATTLE_SLOT; i++)
+        if (maker == MAKES_BATTLE_SLOT[i]) return true;
+    return false;
+}
+
+// The heap a battle's slot borrows from: the main one, unless the battle has left it with next to nothing. Its big parts
+// are taken before the first slot is made, so what is free now is what there is to lend. (The slots' own heap can't be
+// judged that way: the other slots are still to come out of it.)
+static uint64_t battle_lender(uint64_t battle, uint64_t slot) {
+    const uint64_t enough = 8 << 20;  // what the slots' heap has left at the least
+    uint64_t main_heap = R64(battle, BATTLE_MAIN_HEAP), slots_heap = R64(battle, BATTLE_SLOTS_HEAP);
+    // Not the battle this file knows, if the slot isn't where it should be
+    if (!main_heap || !slots_heap || !heap_contains(slots_heap, slot)) return 0;
+    return R64(main_heap, HEAP_CAPACITY) - R64(main_heap, HEAP_USED) >= enough ? main_heap : slots_heap;
+}
+
+// The backup for a heap that is being made, or 0. Only one that is sure to outlive it, and so whatever it lends.
+static uint64_t backup_for(uint64_t heap, uint64_t maker, const Cpu *c) {
+    if (maker == MAKES_MODEL_HEAP) {
+        uint64_t screens = g_screens_heap;
+        return screens && heap_contains(screens, heap) ? screens : 0;
+    }
+    return makes_battle_slot(maker) ? battle_lender(c->x[19], heap) : 0;
+}
+
 static int init_hook(Cpu *c, uint64_t addr) {
     (void)addr;
     if (!g_active || !fix_enabled()) return 0;
-    uint64_t heap = c->x[0], maker = c->x[30], screens = g_screens_heap;
+    uint64_t heap = c->x[0], maker = c->x[30];
     if (maker == MAKES_SCREENS_HEAP) g_screens_heap = heap;
-    // Only a heap this one lies inside of: that one is sure to outlive it, and so whatever it lends
-    if (maker == MAKES_MODEL_HEAP && !c->x[3] && screens && heap_contains(screens, heap)) c->x[3] = screens;
+    if (!c->x[3]) c->x[3] = backup_for(heap, maker, c);
     return 0;  // (the game's own code does the rest)
 }
 
