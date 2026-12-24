@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.3-mp4 (2026-12-24)
+
+### Fixes
+- **A crash in battles when a Pokemon needs more memory than the game gives it.** Each Pokemon in a battle gets 15 MB,
+  and the game crashes when they are full, as reported from a wild battle. It can now borrow from the memory the battle
+  has to spare (about 27 MB in a wild battle, less in some others). Why the reported one was full is not known yet: if
+  this still happens, please send the log. Sword 1.3.2 only.
+
+### For testers and developers
+- `LARECOMP_HEAP_FIX=0` turns this off too, together with 0.3.3-mp3's fix for the Pokemon screen. Tested in wild battles
+  with the 15 MB cut to 5, not yet in the battles that have less to spare.
+
 ## 0.3.3-mp3 (2026-12-24)
 
 ### Fixes
