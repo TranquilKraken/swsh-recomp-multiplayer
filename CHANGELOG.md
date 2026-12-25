@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.3-mp5 (2026-12-25)
+
+### Fixes
+- **A crash when switching Pokemon quickly on the Pokemon and summary screens.** The game clears a Pokemon it no longer
+  shows piece by piece, and the port could make it wait up to a frame for each piece. When drawing was held up, new
+  Pokemon loaded faster than the old ones were cleared, until the memory was full. The game no longer waits. No mods are
+  needed for this crash, and the memory added in 0.3.3-mp3 only put it off. What holds up drawing on the PC that
+  reported it is not known yet: if this still happens, please send the log.
+
+### For testers and developers
+- `tests/runtime/texture_end_test.c` tests it. In the game, with the render thread slowed by 10 ms a frame, 0.3.3-mp4
+  crashes on both screens within seconds and this version doesn't. Also tried: Boxes and wild battles. Not yet tried:
+  long sessions, and multiplayer with a second player.
+
 ## 0.3.3-mp4 (2026-12-24)
 
 ### Fixes
