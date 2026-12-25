@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### For testers and developers
+- The log starts with the version, and says which display mode is used (mailbox, immediate or fifo).
+
 ## 0.3.3-mp5 (2026-12-25)
 
 ### Fixes

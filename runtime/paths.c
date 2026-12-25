@@ -119,6 +119,7 @@ void rt_paths_init(void) {
         fail(msg);
     }
     if (!getcwd(g_root, sizeof g_root)) snprintf(g_root, sizeof g_root, "%s", root);
+    fprintf(stderr, "[version] " RT_APP_NAME " " RT_APP_VERSION "\n");  // (a log sent without a crash report names it too)
     fprintf(stderr, "[paths] data: %s\n", g_root);
 }
 
