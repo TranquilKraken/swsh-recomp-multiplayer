@@ -64,7 +64,7 @@ typedef struct NvnDescPool {
 typedef struct NvnShaderStage {
     uint32_t stage;           // NVNshaderStage
     uint64_t code_addr;       // GPU (== CPU) address of the code
-    const uint8_t *control;   // control section
+    uint32_t group_size[3];   // compute: the work group's size (control + 0x748)
     uint32_t const_offset, const_size;  // compiler constants (bound as c1), within the code blob
     uint32_t code_size;       // the code block's size (control + 0x704), 0 unknown
     uint64_t content_hash;    // FNV-1a of the code block at nvnProgramSetShaders (game thread): used only to find pipeline
@@ -156,7 +156,8 @@ bool rt_active(void);
 bool rt_on_render_thread(void);
 void rt_submit(uint64_t handle);
 void rt_present(NvnTexture *tex);
-void rt_call(void (*fn)(void *), void *arg);
+void rt_call(void (*fn)(void *), void *arg);  // on the render thread, in order; returns when it is done
+void rt_post(void (*fn)(void *), void *arg);  // the same without waiting (fn owns arg)
 void rt_drain(void);
 uint64_t rt_fence_ticket(void);
 // fences recorded in command lists (objects.c): with the render thread a sync fenced in a list takes the ticket of the

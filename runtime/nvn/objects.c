@@ -1,4 +1,5 @@
 // NVN objects, builders, and state objects (everything except command recording).
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -275,7 +276,9 @@ NVN(nvnMemoryPoolInitialize) {
 }
 // Objects the game destroys (frame interpolation, exec.c: a recorded frame that may reference them is not replayed)
 uint64_t g_nvn_destroyed;
-NVN(nvnMemoryPoolFinalize) { g_nvn_destroyed++; rt_drain(); free(HOST(NvnPool, A(0))); SET_HOST(A(0), 0); }
+// (No waiting for the lists still queued, here or for programs: the console doesn't either. The game gives the pool's
+// memory to something else only once a fence says the lists using it are done, and nothing queued looks at our NvnPool.)
+NVN(nvnMemoryPoolFinalize) { g_nvn_destroyed++; free(HOST(NvnPool, A(0))); SET_HOST(A(0), 0); }
 NVN(nvnMemoryPoolSetDebugLabel) { (void)c; }
 NVN(nvnMemoryPoolMap) { RET(HOST(NvnPool, A(0))->storage); }
 NVN(nvnMemoryPoolGetBufferAddress) { RET(HOST(NvnPool, A(0))->storage); }  // GPU address == CPU address
@@ -455,7 +458,10 @@ static int pool_fix(void) {
     return f;
 }
 static void pool_note(const char *what, uint64_t n) { if (!(n & (n - 1))) LOG("[nvn] texture pool: %s %llu\n", what, (unsigned long long)n); }
+// Slots change on the game's threads (registering) and on the render thread (the two below).
+static pthread_mutex_t pool_slots_lock = PTHREAD_MUTEX_INITIALIZER;
 static void pool_forget(NvnTexture *t) {
+    pthread_mutex_lock(&pool_slots_lock);
     for (int p = 0; p < 64 && g_texture_pools[p]; p++) {
         NvnTexEntry *e = g_texture_pools[p]->entries;
         for (int i = 0; i < g_texture_pools[p]->count; i++)
@@ -464,8 +470,20 @@ static void pool_forget(NvnTexture *t) {
                 if (pool_fix()) e[i].tex = NULL;
             }
     }
+    pthread_mutex_unlock(&pool_slots_lock);
+}
+static bool pool_names(uint64_t guest) {
+    bool found = false;
+    pthread_mutex_lock(&pool_slots_lock);
+    for (int p = 0; p < 64 && g_texture_pools[p] && !found; p++) {
+        NvnTexEntry *e = g_texture_pools[p]->entries;
+        for (int i = 0; i < g_texture_pools[p]->count && !found; i++) found = e[i].guest == guest;
+    }
+    pthread_mutex_unlock(&pool_slots_lock);
+    return found;
 }
 static void pool_reattach(uint64_t guest, NvnTexture *t) {
+    pthread_mutex_lock(&pool_slots_lock);
     for (int p = 0; p < 64 && g_texture_pools[p]; p++) {
         NvnTexEntry *e = g_texture_pools[p]->entries;
         for (int i = 0; i < g_texture_pools[p]->count; i++)
@@ -474,6 +492,30 @@ static void pool_reattach(uint64_t guest, NvnTexture *t) {
                 else if (!pool_fix()) pool_note("slots on another object than the texture initialized again", ++g_pool_mismatch);
             }
     }
+    pthread_mutex_unlock(&pool_slots_lock);
+}
+
+// The end of a texture, and its slots going to the next one, happen on the render thread in the order the game asked for
+// them: lists queued before still draw the old texture, lists queued after see the new one. The game's thread doesn't
+// wait for it. It destroys a Pokemon's textures one by one on a single cleanup thread, and waiting up to a frame for each
+// left the models of the Pokemon already gone in memory until the heap was full (the party and summary screens' crash).
+typedef struct { uint64_t guest; NvnTexture *tex; } Reattach;
+static void reattach_on_render_thread(void *arg) {
+    Reattach *r = arg;
+    pool_reattach(r->guest, r->tex);
+    free(r);
+}
+static void queue_reattach(uint64_t guest, NvnTexture *t) {
+    if (!pool_names(guest)) return;  // (a new texture, almost always: nothing to queue)
+    Reattach *r = malloc(sizeof *r);
+    *r = (Reattach){guest, t};
+    rt_post(reattach_on_render_thread, r);
+}
+static void texture_end_on_render_thread(void *arg) {
+    NvnTexture *t = arg;
+    backend_texture_destroyed(t);
+    pool_forget(t);
+    free(t);  // (last: until here its address can't be given to a new texture and be mistaken for it)
 }
 NVN(nvnTextureInitialize) {
     NvnTexture *t = texture_from_builder(A(1));
@@ -481,15 +523,14 @@ NVN(nvnTextureInitialize) {
         LOG("[nvn] video texture %p: %ux%u fmt %#x flags %#x target %u addr %llx stride %llu\n", t, t->width, t->height,
             t->format, t->flags, t->target, t->addr, t->stride);
     SET_HOST(A(0), t);
-    pool_reattach(A(0), t);
+    queue_reattach(A(0), t);
     RET(1);
 }
-static void texture_destroy_on_render_thread(void *t) { backend_texture_destroyed(t); }
 NVN(nvnTextureFinalize) {
     g_nvn_destroyed++;
     NvnTexture *t = HOST(NvnTexture, A(0));
-    if (t) { rt_call(texture_destroy_on_render_thread, t); pool_forget(t); free(t); }
-    SET_HOST(A(0), 0);
+    SET_HOST(A(0), 0);  // (first: once queued, t can be gone at any moment)
+    if (t) rt_post(texture_end_on_render_thread, t);
 }
 NVN(nvnTextureSetDebugLabel) {
     NvnTexture *t = HOST(NvnTexture, A(0));
@@ -648,10 +689,12 @@ static void register_texture(Cpu *c) {
     int id = (int)A(1);
     if (id < 0 || id >= d->count) return;
     NvnTexEntry *e = &((NvnTexEntry *)d->entries)[id];
+    pthread_mutex_lock(&pool_slots_lock);
     e->tex = HOST(NvnTexture, A(2));
     e->guest = A(2);
     e->has_view = A(3) != 0;
     if (e->has_view) memcpy(&e->view, AP(3), sizeof e->view);
+    pthread_mutex_unlock(&pool_slots_lock);
 }
 NVN(nvnTexturePoolRegisterTexture) { register_texture(c); }
 NVN(nvnTexturePoolRegisterImage) { register_texture(c); }
@@ -682,7 +725,12 @@ NvnDescPool *nvn_find_pool(NvnDescPool **reg, uint64_t guest_pool) {
 
 // ================================================================== programs
 NVN(nvnProgramInitialize) { SET_HOST(A(0), calloc(1, sizeof(NvnProgram))); RET(1); }
-NVN(nvnProgramFinalize) { g_nvn_destroyed++; rt_drain(); free(HOST(NvnProgram, A(0))); SET_HOST(A(0), 0); }
+NVN(nvnProgramFinalize) {
+    g_nvn_destroyed++;
+    NvnProgram *p = HOST(NvnProgram, A(0));
+    SET_HOST(A(0), 0);
+    if (p) rt_post(free, p);  // (the lists queued before still draw with it)
+}
 NVN(nvnProgramSetDebugLabel) { (void)c; }
 NVN(nvnProgramSetSampleShading) { (void)c; }
 NVN(nvnProgramSetSubroutineLinkage) { RET(1); }
@@ -710,7 +758,8 @@ static void set_shaders(Cpu *c, int stride) {
         if (*(uint32_t *)(uintptr_t)code != 0x12345678) stage = 5;
         p->stages[stage].stage = stage;
         p->stages[stage].code_addr = code;
-        p->stages[stage].control = control;
+        // (copied now: the control section is the game's, which may free it before the render thread gets to the dispatch)
+        if (stage == 5) memcpy(p->stages[stage].group_size, control + 0x748, sizeof p->stages[stage].group_size);
         p->stages[stage].const_offset = *(const uint32_t *)(control + 0x700);
         p->stages[stage].const_size = *(const uint32_t *)(control + 0x6FC);
         p->stage_mask |= 1u << stage;

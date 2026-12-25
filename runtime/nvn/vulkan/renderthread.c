@@ -10,7 +10,8 @@
 //    step with the render thread);
 //  - what the game writes to memory the GPU reads (backend_pool_written) is stamped on each list, so a list sees the writes
 //    made before it was submitted and no later ones (textures.c dirty_check);
-//  - destroying a texture runs on this thread, after the lists queued before it (rt_call);
+//  - destroying a texture or a program runs on this thread, after the lists queued before it, and the game doesn't wait
+//    (rt_post);
 //  - the counters the game and the scripted tests see (renderer_game_frame) count the presents it has made; the backend's
 //    own (renderer_present_count) count the ones it has shown.
 #include <SDL3/SDL.h>
@@ -42,14 +43,15 @@ typedef struct {
     volatile int *done;
 } Job;
 
-#define QN 256       // jobs queued at most (the game thread waits when it is full)
+#define QN 1024      // jobs queued at most (the game thread waits when it is full): room for the textures of several models
+#define SEQN 4096    // finished jobs whose GPU submission is remembered (more than can be queued)
 #define MAX_PRESENTS 2  // presents queued at most: the game runs up to two frames ahead of what the window shows
 static Job queue[QN];
 static unsigned qhead, qtail;
 static pthread_mutex_t lk = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t c_work = PTHREAD_COND_INITIALIZER, c_done = PTHREAD_COND_INITIALIZER;
 static uint64_t enq, fin;              // tickets: jobs queued / finished
-static uint64_t seq_after[1024];       // the GPU submission count after each finished job (by ticket)
+static uint64_t seq_after[SEQN];       // the GPU submission count after each finished job (by ticket)
 static uint64_t pres_enq, pres_fin;
 static uint64_t game_frames;
 static bool started, busy, dropping;
@@ -132,7 +134,7 @@ static void *render_main(void *arg) {
         pthread_mutex_lock(&lk);
         qhead++;
         fin++;
-        seq_after[fin & 1023] = seq;
+        seq_after[fin % SEQN] = seq;
         if (j.kind == RJ_PRESENT) pres_fin++;
         if (j.done) *j.done = 1;
         busy = false;
@@ -228,6 +230,13 @@ void rt_call(void (*fn)(void *), void *arg) {
     if (t0) w_add(W_CALL, t0);
 }
 
+// Runs fn(arg) on the render thread, after everything queued before it, without waiting for it: fn frees what arg needs
+// freed. (A reboot that finds the queue full drops the call; the backend's reset releases the textures left.)
+void rt_post(void (*fn)(void *), void *arg) {
+    if (!rt_active() || on_render_thread) { fn(arg); return; }
+    push((Job){.kind = RJ_CALL, .fn = fn, .arg = arg});
+}
+
 // Everything queued so far has run.
 void rt_drain(void) {
     if (!rt_active() || on_render_thread) return;
@@ -254,7 +263,7 @@ void rt_wait_ticket(uint64_t ticket) {
     pthread_mutex_lock(&lk);
     while (fin < ticket)
         if (!wait_done()) { pthread_mutex_unlock(&lk); return; }
-    uint64_t seq = seq_after[ticket & 1023];
+    uint64_t seq = seq_after[ticket % SEQN];
     pthread_mutex_unlock(&lk);
     uint64_t t1 = t0 ? w_now() : 0;
     if (t0) w_add(W_TICKET, t0);

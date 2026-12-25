@@ -3616,9 +3616,7 @@ static CsProg *compute_program(NvnProgram *np) {
     uint64_t key = ch ? ch : ss->code_addr;
     CsProg *found = map_get(&cs_tab, key);
     if (found) return found;
-    uint32_t local[3];
-    for (int i = 0; i < 3; i++) local[i] = ss->control ? *(const uint32_t *)(ss->control + 0x748 + 4 * i) : 1;
-    CsProg *cp = compute_make(key, ss->code_addr, ss->const_offset, local, false);
+    CsProg *cp = compute_make(key, ss->code_addr, ss->const_offset, ss->group_size, false);
     if (ch && cp->si && cp->si->msl) cs_recipe_record(ch, ss->const_offset, cp->local);
     return cp;
 }
