@@ -4386,12 +4386,16 @@ static bool ssao_cam_at_origin(const float *p, uint32_t off) {
 }
 
 // The scene's projection, from the vertex constant buffers of its opaque draws: where it was last found, else a scan
-// (once per frame).
-static void ssao_find_projection(void) {
+// (once per frame). Only the buffers this draw's vertex shader reads (cbuf_mask: buffer b is bit b + 3): a slot keeps
+// what an earlier pass bound to it, and such a leftover holds a camera some frames old, or one that no longer moves.
+// Galar Mine's draws read slots 0 and 1; the camera left in slot 5 gave TAA / DLAA wrong motion vectors, and the
+// meshes near the camera shook.
+static void ssao_find_projection(uint32_t cbuf_mask) {
     uint64_t fr = vk_frame_counter();
-    if (ao.proj_frame == fr) return;
+    uint32_t used = cbuf_mask >> 3;
+    if (ao.proj_frame == fr || !used) return;  // (a draw that reads none does not spend the frame's scan)
     float proj[4];
-    if (ao.pbind >= 0) {
+    if (ao.pbind >= 0 && ((used >> ao.pbind) & 1)) {
         Range u = st.ubuf[0][ao.pbind];
         const uint8_t *blk = (const uint8_t *)(uintptr_t)u.addr;
         if (blk && ao.poff + 64 <= u.size && ssao_proj_at((const float *)(blk + ao.poff), proj) &&
@@ -4406,7 +4410,7 @@ static void ssao_find_projection(void) {
     ao.scan_frame = fr;
     for (int b = 0; b < 18; b++) {
         Range u = st.ubuf[0][b];
-        if (!u.addr || u.size < 64) continue;
+        if (!((used >> b) & 1) || !u.addr || u.size < 64) continue;
         uint64_t n = u.size > 4096 ? 4096 : u.size;
         for (uint32_t o = 0; o + 64 <= n; o += 16)
             if (ssao_proj_at((const float *)(uintptr_t)(u.addr + o), proj) && !ssao_cam_at_origin((const float *)(uintptr_t)(u.addr + o), o)) {
@@ -4831,8 +4835,8 @@ static void taa_run(void) {
 
 // draw_, right after begin_pass: counts the scene's opaque draws (and finds the projection with them); at the first
 // draw after them that is not the scene's (another pass, or no depth test in the scene) ends the pass and runs the
-// SSAO. true: the caller begins the pass again.
-static bool ssao_draw_hook(void) {
+// SSAO. cbuf_mask: the constant buffers the draw's vertex shader reads. true: the caller begins the pass again.
+static bool ssao_draw_hook(uint32_t cbuf_mask) {
     uint64_t fr = vk_frame_counter();
     static int nlog;
     if (ao.pending) {
@@ -4853,7 +4857,7 @@ static bool ssao_draw_hook(void) {
     }
     if (!(st.color_state[0] & 1) && st.ds[0] && st.ds[1]) {
         ao.opaque++;
-        ssao_find_projection();
+        ssao_find_projection(cbuf_mask);
         return false;
     }
     if (st.ds[0] || ao.opaque < 16 || ao.done_frame == fr) return false;
@@ -4954,7 +4958,7 @@ static void draw_(CmdRec *r, bool indexed) {
     for (int i = 0; i < st.rt.ncolor; i++)
         if (st.rt.color[i] && ((st.channel_mask >> (i * 4)) & 0xF)) snapshots_invalidate(st.rt.color[i]);
     begin_pass();
-    if ((ao.qual || ao.pending) && ssao_draw_hook()) begin_pass();
+    if ((ao.qual || ao.pending) && ssao_draw_hook(pr->vi->cbuf_mask)) begin_pass();
     if (taa.pending) { taa.pending = false; vk_end_pass(); taa_run(); begin_pass(); }  // (TAA / DLAA: taa_run)
     VkCommandBuffer cb = vk_cmd();
 
