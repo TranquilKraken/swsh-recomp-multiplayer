@@ -76,4 +76,5 @@ void ui_tabs_begin(int *current, int count);
 float ui_graphics_x(const char *const *extra, int n_extra);
 void ui_page_graphics(float x, bool known);
 void ui_page_image_sound(void);
+void ui_page_game(bool text_known);  // (text_known: runtime/hle/textspeed.c knows the build)
 void ui_page_advanced(void);

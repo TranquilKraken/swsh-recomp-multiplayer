@@ -1,7 +1,7 @@
 // In-game overlay (Dear ImGui on the Vulkan renderer; input fed from SDL events): the "close the game?" question
 // (Esc, F1 or Minus + Plus on a controller), the F12 settings (tabs: graphics, image and sound - the same pages as the
-// start screen's, runtime/ui/settings_ui.mm; from Let's Go Recomp 0.6.0), the name entry the game asks for
-// (runtime/hle/swkbd.c), the FPS counter, the controller's finger on the touch screen (runtime/hle/input.c) and the shader
+// start screen's, runtime/ui/settings_ui.mm - the game, multiplayer; from Let's Go Recomp 0.6.0), the name entry the game
+// asks for (runtime/hle/swkbd.c), the FPS counter, the controller's finger on the touch screen (runtime/hle/input.c) and the shader
 // preparation's progress (runtime/nvn/vulkan/prep.c).
 // LARECOMP_MENU_KEY=<SDL scancode name> ("F10", "Insert"...): another key for the F12 settings (Steam takes F12 for
 // screenshots by default).
@@ -31,6 +31,7 @@ extern "C" {
 #include "../paths.h"
 void input_reset(void);
 bool swsh60_known(void);  // runtime/hle/swsh60.c: the running build has the 60 fps mode
+bool textspeed_known(void);  // runtime/hle/textspeed.c: and the text speeds
 int shader_prep_progress(float *frac);  // runtime/nvn/vulkan/prep.c
 bool input_finger_cursor(float *x, float *y, bool *down);  // runtime/hle/input.c
 }
@@ -42,7 +43,7 @@ bool input_finger_cursor(float *x, float *y, bool *down);  // runtime/hle/input.
 // ------------------------------------------------------------------ state shared with the main thread
 static std::atomic<bool> g_open{false};  // the "close the game?" question is up
 static std::atomic<bool> g_cfg{false};   // the F12 settings are up
-enum { CFG_GRAPHICS, CFG_IMAGE, CFG_MULTIPLAYER, CFG_TABS };
+enum { CFG_GRAPHICS, CFG_IMAGE, CFG_GAME, CFG_MULTIPLAYER, CFG_TABS };
 static int g_cfg_tab;                    // the F12 settings' tab, CFG_* (render thread)
 static std::atomic<bool> g_want_fullscreen_apply{false};
 
@@ -480,8 +481,8 @@ static void cfg_draw(ImGuiIO &io, float scale) {
     if (!popup) ui_tabs_begin(&g_cfg_tab, CFG_TABS);
     {
         // (Let's Go Recomp's third tab, Advanced, holds its motion vectors and SSAO / GI views: not here)
-        const char *names[CFG_TABS] = {M("Graphics", "Gráficos", "Графика"), M("Image and sound", "Imagem e som", "Изображение и звук"),
-                                       M("Multiplayer", "Multijogador", "Сетевая игра")};
+        const char *names[CFG_TABS] = {M("Graphics", "Gráficos", "Графика"), M("Image and sound", "Imagem e som", "Экран и звук"),
+                                       M("Game", "Jogo", "Игра"), M("Multiplayer", "Multijogador", "Сетевая игра")};
         float pad = fh * 0.55f, gap = st.ItemSpacing.x, chip = fh * 0.95f, w[CFG_TABS], total = chip * 2 + gap * (CFG_TABS + 1);
         for (int t = 0; t < CFG_TABS; t++) total += w[t] = ImGui::CalcTextSize(names[t]).x + pad * 2;
         float x = wp.x + ws.x - st.WindowPadding.x - total, y = (t0.y + t1.y) * 0.5f;
@@ -536,6 +537,7 @@ static void cfg_draw(ImGuiIO &io, float scale) {
     shown = g_cfg_tab;
     if (g_cfg_tab == CFG_GRAPHICS) ui_page_graphics(ui_graphics_x(NULL, 0), known);
     else if (g_cfg_tab == CFG_IMAGE) ui_page_image_sound();
+    else if (g_cfg_tab == CFG_GAME) ui_page_game(textspeed_known());
     else ui_page_multiplayer_status();
     ui_page_end();
     ImGui::PopID();

@@ -40,7 +40,8 @@ game runs slower meanwhile). After that, new places hitch much less. They are ke
 
 Options (start screen, and F12 in the game): resolution, fullscreen, 30 / 60 fps, anti-aliasing (SMAA, TAA, NVIDIA
 DLAA), ambient occlusion, shadow resolution, brightness, contrast, saturation, volume, the controller layout (Nintendo /
-Xbox), the keys, the mouse, and mods (several at once). More in larecomp.ini.
+Xbox), the keys, the mouse, and mods (several at once). In the game, F12 > Game also has two faster text speeds, Faster
+and Instant (Sword 1.3.2). More in larecomp.ini.
 
 NVIDIA DLAA (RTX cards) uses NVIDIA's DLSS model, nvngx_dlss.dll, included next to SwShRecomp.exe (NVIDIA DLSS,
 Copyright NVIDIA Corporation, redistributed under the NVIDIA DLSS SDK license: github.com/NVIDIA/DLSS). It needs a

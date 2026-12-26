@@ -27,7 +27,8 @@ and settings of its own.
 
 ### What this version adds
 
-Based on SwSh Recomp **0.3.3**. Everything below is new or changed here; everything else is the original.
+Based on SwSh Recomp **0.3.3**, with version numbers of its own from 0.4.0 on. Everything below is new or changed here;
+everything else is the original.
 
 **For players**
 - Local communication between copies of this version, over a home network or the internet. The original has no
@@ -35,6 +36,9 @@ Based on SwSh Recomp **0.3.3**. Everything below is new or changed here; everyth
 - A **Multiplayer** page on the start screen: on / off, room name, a friend's address, and your own addresses to copy.
   Off by default.
 - A **Multiplayer** tab in the F12 menu that shows who is connected.
+- Two faster text speeds, **Faster** and **Instant**, in the F12 menu's **Game** tab (Sword 1.3.2).
+- At 60 fps, menus, battle scenes, messages and story scenes run at the right speed instead of too fast, the stadium crowd
+  no longer flickers, and battles no longer stop after a gym leader's Pokémon Dynamaxes (Sword 1.3.2).
 - Each install gets a random player ID, and your character's name from the save is the name other copies are given. In
   the original every copy has the same identity, so two could not tell each other apart. The ID is kept in
   `larecomp.ini`: don't share that file.
@@ -58,6 +62,7 @@ Based on SwSh Recomp **0.3.3**. Everything below is new or changed here; everyth
 | Error messages that no longer freeze the game | `runtime/hle/err.c` |
 | The battle crash fix: texts shared between the game's threads | `runtime/hle/stringpool.c`, turned on in `runtime/hle/swsh60.c` |
 | More memory for Pokémon models, and noticing when the game runs out | `runtime/hle/gameheap.c`, turned on in `runtime/hle/swsh60.c` |
+| 60 fps at the right speed: menus, crowd, battles; story scenes; messages and the faster text speeds | `runtime/hle/swsh60.c`, `runtime/hle/storyscenes.c`, `runtime/hle/textspeed.c` |
 | The crash report's summary | `runtime/dispatch.c`, `runtime/mods.c` |
 | Multiplayer page and tab | `runtime/ui/multiplayer_ui.mm`, with changes to the other files in `runtime/ui` |
 | Settings and startup | `runtime/settings.c`, `runtime/main.c`, `runtime/services/fs.c`, `Makefile` |
@@ -106,7 +111,7 @@ Switch (system services, NVN graphics on Vulkan, audio, controllers). **It is no
 - Native code; any internal resolution (2560x1440 and up, supersampled on smaller screens), any window size,
   fullscreen
 - **SMAA** anti-aliasing, **16x** anisotropic filtering, **FSR 1** to render below the window size
-- The game's **30 fps**, or **60 fps** for the whole game (like the community's 60 fps patch; experimental)
+- The game's **30 fps**, or **60 fps** for the whole game (experimental)
 - Keyboard and any controller (Nintendo or Xbox button layout), keys rebindable
 - Brightness, contrast and saturation; several **mods** at once (romfs, as LayeredFS: translations, textures)
 - The **Expansion Pass** (The Isle of Armor, The Crown Tundra) from your own DLC data
@@ -172,7 +177,9 @@ links what was prepared; what isn't in the game files is still compiled when fir
 
 - During the first start's shader preparation the game runs slower, and a few shaders (those not in the game files)
   still hitch the first time they are seen
-- At 60 fps the crowd on the title screen flickers (an animation counted in frames)
+- At 60 fps the pauses between menu animations are shorter than at 30 fps. With Sword 1.0.0, 60 fps also runs menus,
+  battle scenes, messages and story scenes too fast, and a battle may stop after a gym leader's Pokemon Dynamaxes (use
+  30 fps there)
 - The Expansion Pass is not set up by the launcher yet: extract each DLC's RomFS (a `keyfile.dat`) with the tool you
   used for the game and put it in `extracted/aoc/<data id>/` (`0100abf008969001` The Isle of Armor,
   `0100abf008969002` The Crown Tundra); the game packs it at the next start. The DLC areas come with the 1.3.x

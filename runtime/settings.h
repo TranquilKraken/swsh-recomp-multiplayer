@@ -19,6 +19,8 @@ float settings_fsr3_ratio(void);  // 1.0, 1.5, 1.7, 2.0, 3.0
 enum { AA_OFF = 0, AA_SMAA = 1, AA_TAA = 2, AA_FSR3 = 3, AA_DLAA = 4 /* NVIDIA DLAA at TAA's place (dlss.c), TAA without it */ };
 // SSAO and GI quality (F12 menu): their parameters follow (settings_apply_levels); HIGH = the former defaults
 enum { FX_OFF = 0, FX_LOW = 1, FX_MEDIUM = 2, FX_HIGH = 3, FX_ULTRA = 4 };  // (ultra: SSAO only - high plus light contact shadows)
+// How fast messages type: the game's own Options decide / twice its Fast / whole messages at once
+enum { TEXT_GAME = 0, TEXT_FASTER = 1, TEXT_INSTANT = 2 };
 enum { VREAD_AUTO = 0, VREAD_COPY = 1, VREAD_DIRECT = 2 };
 // the game's (each of its taps a hard in / out), each tap bilinear (2x2 PCF), each tap a 3x3 tent (4 bilinear lookups)
 enum { SHADOW_GAME = 0, SHADOW_BILINEAR = 1, SHADOW_SMOOTH = 2 };
@@ -76,6 +78,7 @@ typedef struct {
     int pcss;            // soft sun shadows (PCSS) strength in percent, 0 off (runtime/nvn/maxwell/translate.c; next start)
     int shadow_res;      // the sun's shadow map: 1 the game's, 2 or 4 times as large (runtime/nvn/vulkan/textures.c)
     int aniso;           // anisotropic filtering: 0 the game's own, 2/4/8/16 (runtime/nvn/vulkan/textures.c; next start)
+    int text_speed;      // TEXT_*: how fast messages type (runtime/hle/textspeed.c; from the next message)
     bool dpad_move;      // the d-pad (and arrow keys) move the player like the stick
     bool render_thread;  // the backend runs on its own thread (runtime/nvn/vulkan/renderthread.c); default on
     int vertex_read;     // VREAD_*: where the GPU reads vertex and index data (runtime/nvn/vulkan/exec.c)

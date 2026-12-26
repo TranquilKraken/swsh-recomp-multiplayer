@@ -627,6 +627,26 @@ void ui_page_image_sound(void) {
     settings_clamp_color();
 }
 
+// ------------------------------------------------------------------ the game
+// How the game plays, applied live: the text speed is read as each message begins (runtime/hle/textspeed.c)
+void ui_page_game(bool text_known) {
+    const char *label = UI_T("Text speed", "Velocidade do texto", "Скорость текста");
+    const char *speeds[] = {UI_T("The game's", "Do jogo", "Как в игре"), UI_T("Faster", "Mais rápida", "Быстрее"),
+                            UI_T("Instant", "Instantânea", "Мгновенно")};
+    int v = text_known ? g_settings.text_speed : TEXT_GAME;
+    ui_row(label, ui_label_x(&label, 1));
+    ImGui::BeginDisabled(!text_known);
+    if (ui_combo("##textspeed", &v, speeds, 3)) g_settings.text_speed = v;
+    ImGui::EndDisabled();
+    ui_tip(!text_known ? UI_T("Only with Sword 1.3.2 for now.", "Por enquanto só no Sword 1.3.2.", "Пока только Sword 1.3.2.")
+                       : UI_T("The game's: as set in its own Options. Faster: twice its Fast. Instant: each message appears "
+                              "whole. Starts with the next message.",
+                              "Do jogo: como nas Opções do jogo. Mais rápida: o dobro da Rápida. Instantânea: cada mensagem "
+                              "aparece inteira. Vale a partir da próxima mensagem.",
+                              "Как в игре: по настройкам игры. Быстрее: вдвое быстрее «Быстро». Мгновенно: сообщение сразу "
+                              "целиком. Действует со следующего сообщения."));
+}
+
 // ------------------------------------------------------------------ advanced
 // (Let's Go Recomp's page: its motion vectors and SSAO / GI debug views; nothing of that here)
 void ui_page_advanced(void) {}

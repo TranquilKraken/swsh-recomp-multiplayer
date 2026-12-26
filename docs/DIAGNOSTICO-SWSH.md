@@ -111,6 +111,7 @@ Ainda não testado: escolher o inicial e a primeira batalha, áudio (não confer
   convertido, Armor Pass entregue.
 - **60 fps:** os endereços do mod na 1.3.2 confirmam a leitura da 1.0.0 (intervalo 1 no invólucro do
   `SetPresentInterval`, entrada de 1/30 s da tabela de durações trocada por 1/60 s): `runtime/hle/swsh60.c`.
+  Na 1.3.2 a tabela não é mais alterada (dobrava a velocidade dos menus): só o passo de tempo muda, em `f_70005df580`.
 - **Como rodar:** `build/v132/lasrecomp.exe extracted-132` (DLL próprio em `build/v132/`, compilado com
   `make B=build/v132 GEN=generated-132`). Usar uma pasta de save à parte (`LARECOMP_SAVE_DIR`): a 1.3.2 converte
   o save que abre, e a 1.0.0 não lê mais o convertido.
