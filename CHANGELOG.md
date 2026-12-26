@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.3.3-mp6 (2026-12-26)
+
+### Fixes
+- **Walls and objects near the camera shook with DLAA or TAA in some places, such as Galar Mine.** DLAA and TAA need to
+  know how the camera moved, and there the port read the camera from data left over from other drawing. Seen at both 30
+  and 60 fps, and only while the camera moved.
 
 ### For testers and developers
 - The log starts with the version, and says which display mode is used (mailbox, immediate or fifo).
+- The camera is now taken only from constant buffers the draw's vertex shader reads (`ssao_find_projection`). Average
+  error of the picture's movement in the mine, against no anti-aliasing: 0.71 px a frame before, 0.05 after. Also
+  tried: Route 4, Hulbury and the Pokemon menus. Not yet tried: battles, and multiplayer with a second player.
 
 ## 0.3.3-mp5 (2026-12-25)
 
