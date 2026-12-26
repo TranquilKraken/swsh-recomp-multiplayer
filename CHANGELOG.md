@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.4.0 (2026-12-26)
+
+Based on SwSh Recomp 0.3.3, like the -mp versions before it. From here on this version has numbers of its own: the middle
+one goes up for new features and big changes, the last one for fixes.
+
+### New
+- **Two faster text speeds: Faster and Instant** (Sword 1.3.2), in the F12 menu's new **Game** tab. Faster types twice as
+  fast as the game's Fast; Instant shows each message whole. They work at 30 and 60 fps, take the place of the text speed
+  in the game's own Options, and start with the next message. "The game's" goes back to it.
+
+### Fixes
+- **At 60 fps, menu animations ran at double speed** (Sword 1.3.2), and so did other animations made at 30 fps. They now
+  take as long as at 30 fps. The pauses between them are still shorter at 60 fps: the game counts those in frames.
+- **At 60 fps, the stadium crowd flickered** (Sword 1.3.2). One frame in four showed half of one crowd picture and half of
+  the next, dark and thinned out. Each picture now stays until the next one is due, as at 30 fps.
+- **At 60 fps, a gym battle could stop for good after the leader's Pokemon grew** (Dynamax, Sword 1.3.2). Music and
+  animations went on, but the next turn's menu never came. A Pokemon that takes very long to land when it comes out could
+  have stopped a battle the same way; it now has its full time too.
+- **At 60 fps, battle scenes ran at double speed** (Sword 1.3.2): attacks, Pokemon coming out, thrown Poke Balls, Dynamax.
+  They now take as long as at 30 fps, with the camera and effects still moving at 60.
+- **At 60 fps, messages typed and closed at double speed** (Sword 1.3.2), in and outside battles. They now take as long as
+  at 30 fps.
+- **At 60 fps, story scenes ran faster than at 30 fps** (Sword 1.3.2): the opening with Rose and Leon, walks, turns, camera
+  moves, fades and pauses. They now take as long as at 30 fps, and everything in them still moves at 60.
+
+### For testers and developers
+- The 60 fps option no longer changes the game's table of frame lengths in 1.3.2. The game reads that table both as the
+  time step and as the length of an animation frame, and only the first should be 1/60 s (`runtime/hle/swsh60.c`).
+  Measured on the X menu, 30 fps / 60 fps before / 60 fps now: the cursor's pulse 667 / 333 / 650 ms, the menu sliding in
+  167 / 83 / 150 ms. Walking is the same as before. 1.0.0 still works the old way: the time step's function is not
+  mapped there.
+- The crowd: a material's animation holds one value per 1/30 s frame and the game blends between two of them on half
+  frames. Where the value rests, jumps once and rests again (a sheet of pictures), the frame number is now rounded down
+  (`f_7000599650`, `runtime/hle/swsh60.c`). Turffield stadium with the crowd in view: 20 of 79 frames flashed before, 0 now,
+  0 at 30 fps. Of the 27 such tracks seen there, only two are sheets; textures that slide are still blended. A sheet that
+  shows a new picture on every 1/30 s frame would not be recognized; none was seen.
+- The battle that stopped: a growing Pokemon's landing effect (`f_70009b77d0`) gives up after a count of updates (480), and
+  its cleanup leaves one part set that its last step then waits for. Milo's Eldegoss lands at count 366 at 30 fps and at
+  632 at 60, so at 60 fps the limit always came first (5 of 5 fights). The limit is now doubled at 60 fps
+  (`runtime/hle/swsh60.c`).
+- The same limit exists for a Pokemon that comes out (`f_70009b5580`, 280), and is now doubled too. Usual landings end at
+  count 125 to 146 at 30 fps and 152 to 193 at 60, so no real battle was seen to reach it. Forced to give up while the
+  Pokemon touches the ground, it stopped the battle with Milo for good.
+- Battle scenes: their timelines are written in 1/60 s and the game converts them to 30 updates per second in several
+  places. `runtime/hle/swsh60.c` undoes that at 60 fps: one timeline step per update, whole command lengths, and the
+  pre-roll, message pause and overtime counts at half rate. Gym battle with Milo, 30 / 60 fps before / 60 fps now: a
+  move's scene 2.83 / 1.42 / 2.80 s, the Dynamax 19.1 / 9.5 / 18.9 s. A wild battle with a thrown ball matches too.
+- Messages: `runtime/hle/textspeed.c`. Letters per second in English, the same at 30 and 60 fps now: Slow 30, Normal 60,
+  Fast 120, Faster 240. A battle message that closes by itself stays 0.57 s at 30 fps and 0.55 s at 60, whatever the text
+  speed. Tried in Turffield stadium and the battle with Milo, in English. Not yet tried: other languages, multiplayer.
+  The setting is `text_speed` in `larecomp.ini` (0 the game's, 1 Faster, 2 Instant).
+- Story scenes: `runtime/hle/storyscenes.c`. The big scenes are one timeline in 1/60 s that moved on by 2 per update, now
+  by 1. The field's events are scripts whose pauses, walks, turns, camera moves, fades and screen effects are counts of
+  updates; each count now lasts as long as at 30 fps. The opening, from the logo to the title, took 126 s at 30 fps, 93 s
+  at 60 before and 126 s now. In the first scene at home and the entrance to Turffield stadium, every script command
+  starts and every walk and turn ends within a few hundredths of a second of 30 fps. Not seen in a scene yet: camera
+  shakes, the camera's way back to the player, sitting down, blur, fog, `StartRotationToTargetObject_`.
+
 ## 0.3.3-mp6 (2026-12-26)
 
 ### Fixes
