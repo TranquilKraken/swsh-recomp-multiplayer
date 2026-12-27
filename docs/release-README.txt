@@ -91,8 +91,9 @@ Fan project, not affiliated with Nintendo, The Pokemon Company, Game Freak or Cr
 based on Let's Go Recomp (https://github.com/raulzrrs/letsgo-recomp) and LAS Recomp by Peiikai
 (LICENSE-LASRecomp.txt, https://github.com/peiikai/LASRecomp).
 This version is based on SwSh Recomp 0.3.3 by raulzrrs (https://github.com/raulzrrs/swsh-recomp), who did not make or
-endorse it. Multiplayer by TranquilKraken, written with Claude Code (Anthropic), using switchbrew's documentation
-(https://switchbrew.org) and PKHeX's description of the save format (https://github.com/kwsch/PKHeX).
+endorse it. Multiplayer and the included mods by TranquilKraken, written with Claude Code (Anthropic), using
+switchbrew's documentation (https://switchbrew.org) and PKHeX's description of the save format
+(https://github.com/kwsch/PKHeX).
 Bundled: SDL3 (zlib), FFmpeg (LGPL 2.1, built with only the decoders the game needs; source: https://ffmpeg.org),
 shaderc (Apache 2.0), libiconv (LGPL), Zig (MIT), Python (PSF
 License, in lasgen and modbuilder), the Baloo 2 font (SIL OFL 1.1, Baloo2-OFL.txt), and the

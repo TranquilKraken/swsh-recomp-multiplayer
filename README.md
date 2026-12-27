@@ -36,6 +36,13 @@ everything else is the original.
 - A **Multiplayer** page on the start screen: on / off, room name, a friend's address, and your own addresses to copy.
   Off by default.
 - A **Multiplayer** tab in the F12 menu that shows who is connected.
+- Three mods that come with it, on the start screen's **Mods** page, all off until you turn them on. They are made on your
+  PC from your own game.
+  - **Gym outfits** (Sword 1.3.2): press A at the changing room door in a Gym lobby to choose what you wear in Gym
+    challenges, from any clothes you own.
+  - **Black menus**: black menus and battle panels, and grey message boxes. It also hides the Y-Comm button and the stamps
+    that pop up above it; Y-Comm still works.
+  - **Black menus, X and Y swapped**: the same, with the X and Y button pictures swapped for an Xbox controller.
 - Two faster text speeds, **Faster** and **Instant**, in the F12 menu's **Game** tab (Sword 1.3.2).
 - At 60 fps, menus, battle scenes, messages and story scenes run at the right speed instead of too fast, the stadium crowd
   no longer flickers, and battles no longer stop after a gym leader's Pokémon Dynamaxes (Sword 1.3.2).
@@ -63,12 +70,15 @@ everything else is the original.
 | The battle crash fix: texts shared between the game's threads | `runtime/hle/stringpool.c`, turned on in `runtime/hle/swsh60.c` |
 | More memory for Pokémon models, and noticing when the game runs out | `runtime/hle/gameheap.c`, turned on in `runtime/hle/swsh60.c` |
 | 60 fps at the right speed: menus, crowd, battles; story scenes; messages and the faster text speeds | `runtime/hle/swsh60.c`, `runtime/hle/storyscenes.c`, `runtime/hle/textspeed.c` |
+| Included mods: making them from the player's game, and the launcher's switches | `runtime/includedmods.c`, `tools/swsh/included_mods`, `runtime/ui/launcher_lg.mm` |
+| The outfit worn in Gym challenges | `runtime/hle/gymoutfit.c` |
 | The crash report's summary | `runtime/dispatch.c`, `runtime/mods.c` |
 | Multiplayer page and tab | `runtime/ui/multiplayer_ui.mm`, with changes to the other files in `runtime/ui` |
 | Settings and startup | `runtime/settings.c`, `runtime/main.c`, `runtime/services/fs.c`, `Makefile` |
 | Tests, without the game: `tests/runtime/vnet_test.sh` | `tests/runtime` |
 
-**The release zip** is the original 0.3.3 release with `SwShRecomp.exe`, `lasrecomp.dll.a` and `README.txt` replaced.
+**The release zip** is the original 0.3.3 release with `SwShRecomp.exe`, `lasrecomp.dll.a` and `README.txt` replaced,
+and the `modbuilder` folder (makes the included mods) added.
 [Compare the source with the original](https://github.com/raulzrrs/swsh-recomp/compare/main...TranquilKraken:swsh-recomp-multiplayer:main).
 
 The rest of this page is the original project's, except for the credits added for this version.

@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.5.0 (2026-12-27)
+
+### New
+- **Three mods come with the port**, on the start screen's Mods page under "Included". All are off until you turn them on.
+  They are made on your PC from your own game when you press Play with one on, which takes a second or two, and made again
+  after an update.
+  - **Gym outfits** (Sword 1.3.2): choose what you wear in Gym challenges. Go to the changing room door in a Gym lobby and
+    press A: any clothes you own can be worn, Gym uniforms included, and the menu there also goes back to the white
+    uniform. The choice is kept in `gym-outfit.txt` beside the save; the save itself is not changed. A bag is never shown
+    with the outfit.
+  - **Black menus**: black menus and battle panels, and grey message boxes. It also hides the Y-Comm button in the corner
+    of the screen, and the stamps and player names that pop up above it. Y-Comm still works.
+  - **Black menus, X and Y swapped**: the same, and the button pictures show X as Y and Y as X, for an Xbox controller with
+    the Western layout. Only one of the two black menus can be on.
+- On the Mods page, choices are saved at once instead of when Play is pressed, and the keyboard reaches the switches.
+
+### Fixes
+- **A battle's message box could stay on screen over the menus until the next turn** (Sword 1.3.2). It happened with the
+  text speed Instant, new in 0.4.0, when A was pressed just as the box opened.
+
+### For testers and developers
+- The release has a new folder, `modbuilder`: the program that makes the included mods (`make mod-helper`, from
+  `tools/swsh/included_mods`). A finished mod is changed game files, which a release can't have in it. The port starts it
+  when Play is pressed and keeps what it made in `cache/included-mods` (`runtime/includedmods.c`). Settings key:
+  `included_mods`.
+- Neither black menu can be turned on while a mod of your own changes the same screens.
+- Gym outfits: `runtime/hle/gymoutfit.c` dresses the player where the game puts the uniform on, and the mod adds the door,
+  its menu and its texts. Hammerlocke's Gym has no changing room door, so there it is the right-hand double door; Wyndon's
+  is in the locker room. Every door was opened in the game, and an outfit was worn through a mission, the stadium and a
+  Gym Leader battle. Not tried: the other body type, languages other than English, multiplayer.
+- Black menus, not seen in the game yet: Double Battles, Max Raid Battles, the battle's Info screen as it comes in this
+  version, and *Shield*.
+- The message box: its opening animation takes 5 frames and its closing one 3, and closing doesn't stop the opening. A
+  message that was over within 3 updates closed the box first, and the late "opened" (`f_700095a270`) showed it again. That
+  now counts only while the box is still open (`runtime/hle/textspeed.c`). Wild battle with A pressed every 2 or 3 frames:
+  the box came back after 4 of 4 such messages before, 0 of 2 now. Trainer battles use the same box; not tried there.
+
 ## 0.4.0 (2026-12-26)
 
 Based on SwSh Recomp 0.3.3, like the -mp versions before it. From here on this version has numbers of its own: the middle
