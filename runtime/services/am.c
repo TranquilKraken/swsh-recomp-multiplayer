@@ -162,6 +162,11 @@ static void application_functions(Service *s, IpcReq *req, IpcResp *resp) {
         break;
     }
     case 40: OUT(uint8_t, 0) = 0; resp_size(resp, 1); break;  // NotifyRunning
+    // GetPseudoDeviceId: 16 bytes that tell consoles apart. The game puts them at the start of the id it sends to other
+    // players, and takes an id that starts with zeros for one not filled in yet: in the Wild Area it then set the other
+    // player down anew at every position received, and they never walked (Sword 1.3.2: f_700111af80, f_7000dd5c50). It
+    // only compares them, so this install's player id does.
+    case 50: memcpy(resp->data, player_user_id(), 16); resp_size(resp, 16); break;
     case 130: case 140: resp->copy_handles[resp->ncopy++] = new_event(); break;
     default: UNHANDLED("IApplicationFunctions");
     }

@@ -9,7 +9,7 @@
 // That second change goes too far. The game reads index 1 for two different things:
 //  - the time step: how much time this update covers (1.3.2: f_70005df580). 1/60 s is right here at 60 fps;
 //  - the length of one animation frame, for animations made at 30 fps: the menus' layouts (f_7000687f80) and animation
-//    files (f_7000680f10) advance by "time step / frame length" frames per update. This one must stay 1/30 s: with the
+//    files (f_7000680f20) advance by "time step / frame length" frames per update. This one must stay 1/30 s: with the
 //    patch it is 1/60 s too, so they still advance a whole frame per update, 60 times a second - double speed.
 // So where the time step's function is known (1.3.2) the table is left alone and only the step changes: those animations
 // advance half a frame per update. Without it (1.0.0) the table is changed as the patch does, double speed included.
@@ -29,6 +29,8 @@
 // into 30 updates per second in several places: two steps of the timeline per update, each command's length halved, and so
 // on. At 60 updates per second each of those has to be undone, or the scenes run at double speed (1.3.2: "Battle scenes"
 // below).
+//
+// The other players in the Wild Area walk a fixed distance per update, twice as fast here: halve_other_player_speeds below.
 #include <stdio.h>
 #include <string.h>
 
@@ -53,18 +55,21 @@ typedef struct { uint64_t update; uint32_t count; } LandingEffect;
 // set_step: the function that sets the time step. sample_track: the one that reads an animation's value at a frame, and
 // material_return: where it returns to when a material's animation called it (cameras and skeletons use it too).
 // landing: the two landing effects, of a Pokemon that grows and of one that comes out.
+// other_player_speeds: how far another player moves per update, by what they ride.
 typedef struct {
     uint8_t build[8];
     uint64_t table2, set_step, sample_track, material_return;
     LandingEffect landing[N_LANDINGS];
     BattleScenes battle;
+    uint64_t other_player_speeds;
     const char *name;
 } Swsh60Build;
 static const Swsh60Build k_builds[] = {
-    {{0x8d, 0xaf, 0xed, 0xbb, 0x5b, 0xe8, 0x1c, 0x2c}, 0x7001f07578ull, 0, 0, 0, {{0}}, {0}, "Sword 1.0.0"},
+    {{0x8d, 0xaf, 0xed, 0xbb, 0x5b, 0xe8, 0x1c, 0x2c}, 0x7001f07578ull, 0, 0, 0, {{0}}, {0}, 0, "Sword 1.0.0"},
     {{0xa3, 0xb7, 0x5b, 0xcd, 0x33, 0x11, 0x38, 0x5a}, 0x700203eeb8ull, 0x70005df580ull, 0x7000599650ull, 0x70005a53fcull,
      {{0x70009b77d0ull, 0xc0}, {0x70009b5580ull, 0xb8}},
-     {0x70014d43f0ull, 0x7000a17d2cull, 0x70014d3fc0ull, 0x70014d4478ull, 0x700096dbc0ull, 0x700096dd30ull}, "Sword 1.3.2"},
+     {0x70014d43f0ull, 0x7000a17d2cull, 0x70014d3fc0ull, 0x70014d4478ull, 0x700096dbc0ull, 0x700096dd30ull},
+     0x700206128cull, "Sword 1.3.2"},
 };
 
 #define TABLE_INDEX_60HZ 0  // 16666667 ns
@@ -244,16 +249,34 @@ const char *swsh60_build_name(void) { return g_build ? g_build->name : NULL; }  
 bool swsh60_enabled(void) { return g_on; }
 bool swsh60_known(void) { return g_build != NULL; }  // (the F12 menu: the 60 fps choice is offered)
 
-// nvnWindowSetPresentInterval (runtime/nvn/objects.c): the interval the game asked for -> the one to use. In a build
-// without a known set_step the table entry is written here the first time: the game's main is loaded by then.
+// The builds without a known set_step: the frame time of interval 2 becomes 1/60 s, as in the community's patch.
+static void write_frame_time(void) {
+    uint64_t *e = (uint64_t *)(uintptr_t)g_build->table2;
+    if (*e == 33333334ull) { *e = 16666667ull; LOG("[swsh60] frame time of interval 2: 1/60 s\n"); }
+    else LOG("[swsh60] unexpected table value %llu at %llx: left alone\n", (unsigned long long)*e,
+             (unsigned long long)g_build->table2);
+}
+
+// Another player in the Wild Area follows the positions received over the network, a fixed distance per update (1.3.2:
+// f_7000dd7b10, the only reader of this table). At 60 updates per second they would run ahead at double speed, then stand
+// and wait for the next position. Checked first: writing over anything else would be worse than the wrong speed.
+static void halve_other_player_speeds(void) {
+    static const float k_at_30[3] = {19, 32, 24};
+    if (!g_build->other_player_speeds) return;
+    float *speeds = (float *)(uintptr_t)g_build->other_player_speeds;
+    if (memcmp(speeds, k_at_30, sizeof k_at_30)) { LOG("[swsh60] other players' speeds: unexpected values, left alone\n"); return; }
+    for (int i = 0; i < 3; i++) speeds[i] /= 2;
+    LOG("[swsh60] other players' speeds halved\n");
+}
+
+// nvnWindowSetPresentInterval (runtime/nvn/objects.c): the interval the game asked for -> the one to use. The game's
+// own tables are changed here the first time: its main is loaded by then.
 int swsh60_interval(int asked) {
     if (!g_on) return asked;
-    if (!g_applied && !g_build->set_step) {
+    if (!g_applied) {
         g_applied = true;
-        uint64_t *e = (uint64_t *)(uintptr_t)g_build->table2;
-        if (*e == 33333334ull) { *e = 16666667ull; LOG("[swsh60] frame time of interval 2: 1/60 s\n"); }
-        else LOG("[swsh60] unexpected table value %llu at %llx: left alone\n", (unsigned long long)*e,
-                 (unsigned long long)g_build->table2);
+        if (!g_build->set_step) write_frame_time();
+        halve_other_player_speeds();
     }
     return asked == 2 ? 1 : asked;
 }
