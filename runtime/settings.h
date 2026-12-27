@@ -90,6 +90,7 @@ typedef struct {
     char multiplayer_peers[512];  // "host[:port], ...": friends outside the LAN
     char player_id[33];           // this install among the others, 32 hex digits (runtime/player.h makes it)
     char mod[1024];      // the active mods (mods/<name>/), '|' between them, the first one's files win; empty = none (runtime/mods.h)
+    char included[128];  // the mods that come with the port and are on, '|' between them; empty = none (runtime/includedmods.h)
 } Settings;
 
 extern Settings g_settings;

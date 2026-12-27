@@ -6,6 +6,7 @@
 
 #include "gamelib.h"
 #include "gamesetup.h"
+#include "includedmods.h"
 #include "paths.h"
 #include "settings.h"
 #include "hle.h"
@@ -187,10 +188,13 @@ int main(int argc, char **argv) {
         else if (argv[i][0] != '-') root = arg_root;
     }
     rt_paths_init();  // the data root becomes the working directory (runtime/paths.h)
+    included_mods_game(root);
     for (bool title = !skip_launcher;;) {
         if (title) {  // start screen: resolution, fullscreen, anti-aliasing, translation, keys (runtime/ui/launcher_lg.mm)
             extern void launcher_lg_run(const char *root);
             launcher_lg_run(root);
+        } else {
+            included_mods_make();  // (the start screen does it when Play is pressed; if one fails, the game runs without it)
         }
         {  // (runtime/fnhook.c: the runtime's hooks, in the address tables of the known builds)
             extern void rt_fnhook_set_build(int build);

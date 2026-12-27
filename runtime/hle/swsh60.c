@@ -88,6 +88,7 @@ static const Swsh60Build *build_of(const char *exefs) {
 }
 
 bool swsh60_supported(const char *exefs) { return build_of(exefs) != NULL; }
+bool swsh60_is_sword132(const char *exefs) { return build_of(exefs) == &k_builds[1]; }
 
 // set_step(x0 = the timers, w1 = which timer, w2 = table index): timer.step = table[index]. A step of 1/30 s becomes one
 // of 1/60 s by asking for the other entry; the game's own function then does the rest.
@@ -235,6 +236,8 @@ void swsh60_configure(const char *exefs) {
     textspeed_configure(g_build == &k_builds[1]);
     extern void storyscenes_configure(bool sword132);  // (runtime/hle/storyscenes.c: story scenes at 60 fps)
     storyscenes_configure(g_build == &k_builds[1]);
+    extern void gymoutfit_configure(bool sword132);  // (runtime/hle/gymoutfit.c: the outfit worn in gym challenges)
+    gymoutfit_configure(g_build == &k_builds[1]);
 }
 
 const char *swsh60_build_name(void) { return g_build ? g_build->name : NULL; }  // (the crash report)

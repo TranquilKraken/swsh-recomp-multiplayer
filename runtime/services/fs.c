@@ -137,8 +137,8 @@ static int64_t dir_lookup(const uint8_t *dm, uint64_t dsz, const char *path) {
 }
 
 static void add_new_files(int fd, const uint64_t *h, const uint8_t *dmeta, uint64_t dsz, uint64_t fsz) {
-    const char *roots[MODS_MAX];  // the active mods' new files (runtime/mods.h), the first mod's where two have one
-    int nroots = mod_romfs_dirs(roots, MODS_MAX);
+    const char *roots[MODS_DIRS_MAX];  // the active mods' new files (runtime/mods.h), the first mod's where two have one
+    int nroots = mod_romfs_dirs(roots, MODS_DIRS_MAX);
     if (!nroots) return;
     char **known = malloc(sizeof *known * rom_nfiles);
     for (int i = 0; i < rom_nfiles; i++) known[i] = rom_files[i].path;

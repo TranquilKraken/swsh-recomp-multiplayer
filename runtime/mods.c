@@ -13,6 +13,7 @@
 
 #include "gamesetup.h"
 #include "hle.h"
+#include "includedmods.h"
 #include "paths.h"
 #include "platform.h"
 #include "romfs_build.h"
@@ -82,22 +83,39 @@ static const char *romfs_of(const char *name) {
     return ok ? dir : NULL;
 }
 
-// The active mods' romfs/ folders, made again when g_settings.mod changes
-static char g_dirs[MODS_MAX][1024], g_dirs_of[sizeof g_settings.mod];
-static int g_ndirs = -1;
-static void active_dirs(void) {
-    if (g_ndirs >= 0 && !strcmp(g_dirs_of, g_settings.mod)) return;
-    snprintf(g_dirs_of, sizeof g_dirs_of, "%s", g_settings.mod);
-    g_ndirs = 0;
+// The active mods' romfs/ folders and names: the player's own first (g_nown of them, made again when g_settings.mod
+// changes), then the included ones the game is to use. -1: not looked at yet.
+static char g_dirs[MODS_DIRS_MAX][1024], g_names[MODS_DIRS_MAX][128];
+static char g_own_of[sizeof g_settings.mod], g_included_of[sizeof g_settings.included];
+static int g_nown = -1, g_ndirs = -1;
+void mods_changed(void) { g_nown = g_ndirs = -1; }
+
+static void own_dirs(void) {
+    if (g_nown >= 0 && !strcmp(g_own_of, g_settings.mod)) return;
+    snprintf(g_own_of, sizeof g_own_of, "%s", g_settings.mod);
+    g_nown = 0, g_ndirs = -1;
     char list[sizeof g_settings.mod];
     snprintf(list, sizeof list, "%s", g_settings.mod);
-    for (char *save = NULL, *name = strtok_r(list, "|", &save); name && g_ndirs < MODS_MAX; name = strtok_r(NULL, "|", &save)) {
+    for (char *save = NULL, *name = strtok_r(list, "|", &save); name && g_nown < MODS_MAX; name = strtok_r(NULL, "|", &save)) {
         while (*name == ' ') name++;
         char p[1024];
         snprintf(p, sizeof p, "mods/%s", name);
-        if (*name && find_romfs(p, 4, g_dirs[g_ndirs], sizeof g_dirs[0])) LOG("[mods] %d: %s: %s\n", g_ndirs, name, g_dirs[g_ndirs]), g_ndirs++;
+        if (*name && find_romfs(p, 4, g_dirs[g_nown], sizeof g_dirs[0])) snprintf(g_names[g_nown++], sizeof g_names[0], "%s", name);
         else if (*name) LOG("[mods] %s: no romfs/ folder found under mods/%s\n", name, name);
     }
+}
+
+static void active_dirs(void) {
+    own_dirs();
+    if (g_ndirs >= 0 && !strcmp(g_included_of, g_settings.included)) return;
+    snprintf(g_included_of, sizeof g_included_of, "%s", g_settings.included);
+    g_ndirs = g_nown;
+    for (int i = 0; i < INCLUDED_MODS; i++) {
+        const char *name;
+        if (included_mod_in_use(i, &name, g_dirs[g_ndirs], sizeof g_dirs[0]))
+            snprintf(g_names[g_ndirs++], sizeof g_names[0], "%s (included)", name);
+    }
+    for (int i = 0; i < g_ndirs; i++) LOG("[mods] %d: %s: %s\n", i, g_names[i], g_dirs[i]);
 }
 
 int mod_romfs_dirs(const char **out, int max) {
@@ -110,19 +128,28 @@ int mod_romfs_dirs(const char **out, int max) {
 void mods_active_names(char *out, size_t cap) {
     snprintf(out, cap, g_ndirs < 0 ? "not read yet" : "none");
     size_t len = 0;
-    for (int i = 0; i < g_ndirs && len < cap; i++) {
-        const char *name = g_dirs[i] + strlen("mods/");  // "mods/<name>/...": the name alone, the rest is of no use to a reader
-        len += (size_t)snprintf(out + len, cap - len, "%s%.*s", i ? " | " : "", (int)strcspn(name, "/"), name);
-    }
+    for (int i = 0; i < g_ndirs && len < cap; i++)
+        len += (size_t)snprintf(out + len, cap - len, "%s%s", i ? " | " : "", g_names[i]);
+}
+
+static bool replaces(int i, const char *path, char *out, size_t cap) {
+    struct stat sb;
+    snprintf(out, cap, "%s/%s", g_dirs[i], path);
+    return !stat(out, &sb) && S_ISREG(sb.st_mode);
+}
+
+const char *mod_with_file(const char *path) {
+    char p[1300];
+    own_dirs();
+    for (int i = 0; i < g_nown; i++)
+        if (replaces(i, path, p, sizeof p)) return g_names[i];
+    return NULL;
 }
 
 bool mod_romfs_override(const char *path, char *out, size_t cap) {
     active_dirs();
-    struct stat sb;
-    for (int i = 0; i < g_ndirs; i++) {
-        snprintf(out, cap, "%s/%s", g_dirs[i], path);
-        if (!stat(out, &sb) && S_ISREG(sb.st_mode)) return true;
-    }
+    for (int i = 0; i < g_ndirs; i++)
+        if (replaces(i, path, out, cap)) return true;
     return false;
 }
 

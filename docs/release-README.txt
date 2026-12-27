@@ -47,6 +47,14 @@ NVIDIA DLAA (RTX cards) uses NVIDIA's DLSS model, nvngx_dlss.dll, included next 
 Copyright NVIDIA Corporation, redistributed under the NVIDIA DLSS SDK license: github.com/NVIDIA/DLSS). It needs a
 current NVIDIA driver; elsewhere the DLAA choice is hidden and TAA does the job.
 
+Included mods (start screen, Mods page; all off until you turn them on):
+- Gym outfits: choose what you wear in Gym challenges, at the changing room door in Gym lobbies. Sword 1.3.2 only.
+- Black menus: black menus and battle panels, and grey message boxes. It also hides the Y-Comm button in the corner of
+  the screen, and the stamps and player names that pop up above it. Y-Comm still works, and its menu still shows stamps.
+- Black menus, X and Y swapped: all of the above, and the button pictures show X as Y and Y as X. For an Xbox controller
+  with the Western layout. Only one of the two black menus can be on.
+They are made on your PC from your own game when you press Play with one on, which takes a second or two.
+
 Everything stays in this folder: settings (larecomp.ini), saves (save-sword\ or save-shield\), the game files
 (extracted\), shader caches
 (cache\) and the log (lasrecomp.log). To move or back up the game, move or copy the whole folder.
@@ -73,6 +81,8 @@ Troubleshooting
 - Packed game files (.xci / .nsp) must be extracted first.
 - "The game code builder is missing": your antivirus may have quarantined lasgen\lasgen.exe (a PyInstaller
   program, sometimes flagged by mistake). Restore it or add this folder as an exception.
+- An included mod "couldn't be made from your game files": the reason is in lasrecomp.log. If it says modbuilder is
+  missing, your antivirus may have quarantined modbuilder\modbuilder.exe, in the same way.
 - The game closes or doesn't start: see lasrecomp.log in this folder and report it on the project page.
 
 Legal
@@ -84,5 +94,6 @@ This version is based on SwSh Recomp 0.3.3 by raulzrrs (https://github.com/raulz
 endorse it. Multiplayer by TranquilKraken, written with Claude Code (Anthropic), using switchbrew's documentation
 (https://switchbrew.org) and PKHeX's description of the save format (https://github.com/kwsch/PKHeX).
 Bundled: SDL3 (zlib), FFmpeg (LGPL 2.1, built with only the decoders the game needs; source: https://ffmpeg.org),
-shaderc (Apache 2.0), libiconv (LGPL), Zig (MIT), the Baloo 2 font (SIL OFL 1.1, Baloo2-OFL.txt), and the
+shaderc (Apache 2.0), libiconv (LGPL), Zig (MIT), Python (PSF
+License, in lasgen and modbuilder), the Baloo 2 font (SIL OFL 1.1, Baloo2-OFL.txt), and the
 GCC / MinGW-w64 runtime libraries (GPL with the runtime library exception).

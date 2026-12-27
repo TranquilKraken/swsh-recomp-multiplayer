@@ -217,13 +217,14 @@ deps-windows:
 dist:
 	@[ -f build/deps-win/lib/libavcodec.dll.a ] || { echo "make deps-windows first (LGPL FFmpeg)"; exit 1; }
 	@[ -d build/helper/lasgen ] || { echo "make gen-helper first (the game code generator)"; exit 1; }
+	@[ -d build/helper/modbuilder ] || { echo "make mod-helper first (the maker of the included mods)"; exit 1; }
 	@[ -x build/zig/zig.exe ] || { echo "tools/fetch_zig.sh first (the compiler)"; exit 1; }
 	$(MAKE) B=$(WIN_B) DEPS=$(CURDIR)/build/deps-win RELEASE=1 EXE_NAME=SwShRecomp $(WIN_B)/SwShRecomp.exe
 	! nm $(WIN_B)/SwShRecomp.exe | grep ' f_70' >/dev/null  # (no game code inside)
 	rm -rf build/dist && mkdir -p "$(DIST)/gamelib-src"
 	cp $(WIN_B)/SwShRecomp.exe $(WIN_B)/lasrecomp.dll.a "$(DIST)/"
 	tools/zig_slim.sh $(strip $(filter-out -Iruntime,$(GENFLAGS)))  # (zig with its runtime built ahead of time)
-	cp -R build/helper/lasgen "$(DIST)/"
+	cp -R build/helper/lasgen build/helper/modbuilder "$(DIST)/"
 	cp -R build/zig-slim "$(DIST)/zig"
 	cp runtime/cpu.h runtime/simd.h runtime/simd_fp.h runtime/gamelib.h tools/gamelib_entry.c runtime/hle/hle_symbols.txt \
 	    "$(DIST)/gamelib-src/"
@@ -251,8 +252,16 @@ gen-helper:
 	$(PY) tools/pe_no_cfg.py build/helper/lasgen/lasgen.exe
 	@du -sh build/helper/lasgen
 
+# The maker of the mods that come with the port, the same way (tools/modbuilder.spec): build/helper/modbuilder/, shipped
+# as modbuilder/ next to the exe. The mods themselves are never shipped: they are changed game files.
+mod-helper:
+	USERPROFILE="$$(cygpath -w ~ 2>/dev/null || echo $$HOME)" \
+	$(PY) -m PyInstaller --noconfirm --log-level WARN --distpath build/helper --workpath build/pyinstaller \
+	    tools/modbuilder.spec
+	@du -sh build/helper/modbuilder
+
 # A copy to play while build/ is rebuilt (the exe in use is locked on Windows): build/jogo/ (tools/publicar_jogo.sh)
 jogo:
 	tools/publicar_jogo.sh
 
-.PHONY: all gen gen-objs runtime-objs dist deps-windows gen-helper jogo
+.PHONY: all gen gen-objs runtime-objs dist deps-windows gen-helper mod-helper jogo

@@ -65,9 +65,10 @@ static void parse_line(const char *line) {
     char key[64];
     char val[1100];  // (the mods list can be long)
     if (sscanf(line, " %63[^= ] = %1099[^\n]", key, val) < 1) return;
-    if (!strcmp(key, "game_lang") || !strcmp(key, "mod")) {  // (may be empty)
+    if (!strcmp(key, "game_lang") || !strcmp(key, "mod") || !strcmp(key, "included_mods")) {  // (may be empty)
         if (sscanf(line, " %63[^= ] = %1099[^\n]", key, val) != 2) val[0] = 0;
         if (key[0] == 'g') strlcpy(g_settings.game_lang, val, sizeof g_settings.game_lang);
+        else if (key[0] == 'i') strlcpy(g_settings.included, val, sizeof g_settings.included);
         else strlcpy(g_settings.mod, val, sizeof g_settings.mod);
         return;
     }
@@ -248,6 +249,7 @@ void settings_save(void) {
     if (g_settings.frame_gen == FG_AUTO) fprintf(f, "frame_gen = auto\n");
     else fprintf(f, "frame_gen = %d\n", g_settings.frame_gen);
     fprintf(f, "mod = %s\n", g_settings.mod);
+    fprintf(f, "included_mods = %s\n", g_settings.included);
     fprintf(f, "mouse_sens = %.3f\n", g_settings.mouse_sens);
     fprintf(f, "mouse_cam = %d\n", g_settings.mouse_cam);
     fprintf(f, "stick_deadzone = %.2f\n", g_settings.stick_deadzone);

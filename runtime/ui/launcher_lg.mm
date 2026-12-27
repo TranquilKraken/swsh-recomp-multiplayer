@@ -3,12 +3,14 @@
 // runtime/gamesetup.c - and the game options), Graphics (the window, then the F12 menu's graphics page:
 // runtime/ui/settings_ui.mm), Image and sound (the same as the F12 menu's), Controls (keyboard / mouse),
 // Multiplayer (runtime/ui/multiplayer_ui.mm) and Mods
-// (mods/: game files replaced, a translation for one; installed from a downloaded file: runtime/mods.c). The look is
+// (the ones that come with the port: runtime/includedmods.c; and mods/: game files replaced, a translation for one;
+// installed from a downloaded file: runtime/mods.c). The look is
 // the F12 menu's. In English, or in Portuguese when the system's language is (LARECOMP_LANG=en|pt
 // chooses; the shared pages speak Russian too). The choices go to larecomp.ini (settings.c; bind_key_* from
 // runtime/hle/bindings.c).
 // Tests: LARECOMP_LAUNCHER_SHOT=<frame> saves build/launcher.png (or LARECOMP_SHOT_PATH) and exits;
-// LARECOMP_LAUNCHER_TAB=<n> opens that page; LARECOMP_LAUNCHER_AUTOPLAY=1 plays as soon as the game files are ready; LARECOMP_SETUP_DIR=<folder> sets them up
+// LARECOMP_LAUNCHER_TAB=<n> opens that page (with LARECOMP_LAUNCHER_PRESS=<key names, '|' between them> it presses
+// them, one every few frames); LARECOMP_LAUNCHER_AUTOPLAY=1 plays as soon as the game files are ready; LARECOMP_SETUP_DIR=<folder> sets them up
 // from that folder at once; LARECOMP_MOD_INSTALL=<file or folder> installs a mod at once;
 // LARECOMP_LAUNCHER_KEYS=1 opens the Controls page, =<slot> also waits for a new key for that input
 // (runtime/input_bind.h BIND_*), and <slot>:<key name> presses that key for it.
@@ -29,6 +31,7 @@
 
 extern "C" {
 #include "gamesetup.h"
+#include "includedmods.h"
 #include "input_bind.h"
 #include "mods.h"
 #include "paths.h"
@@ -265,18 +268,85 @@ static void mods_active(char *out, size_t cap) {
         }
 }
 
+// Something on the page changed: into larecomp.ini at once, so it is still there if the player closes the launcher
+static void save_mods(void) {
+    mods_active(g_settings.mod, sizeof g_settings.mod);
+    settings_save();
+}
+
+// An on / off switch at x, as tall as a row: green with the knob at the right when on. True when it is pressed.
+static bool mod_switch(const char *id, float x, bool on) {
+    float h = ImGui::GetFrameHeight(), w = h * 1.45f, y = ImGui::GetCursorScreenPos().y;
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    bool pressed = ImGui::InvisibleButton(id, ImVec2(w, h), ImGuiButtonFlags_EnableNav);  // (the keyboard reaches it)
+    float track = h * 0.62f, cy = y + h * 0.5f, knob = track * 0.5f - 3 * g_scale;
+    ImDrawList *dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(ImVec2(x, cy - track * 0.5f), ImVec2(x + w, cy + track * 0.5f),
+                      on ? ImGui::GetColorU32(ImGuiCol_PlotHistogram) : ImGui::GetColorU32(IM_COL32(126, 136, 110, 255)), track * 0.5f);
+    dl->AddCircleFilled(ImVec2(on ? x + w - track * 0.5f : x + track * 0.5f, cy), knob, ImGui::GetColorU32(IM_COL32_WHITE));
+    return pressed;
+}
+
+// The mods that come with the port (runtime/includedmods.h): a switch each, what it does under it, and why it can't be
+// used when it can't. making: they are being made, so the choice has to stay as it is for a moment.
+static void included_section(bool making) {
+    const struct { const char *name, *what; } mods[INCLUDED_MODS] = {
+        {T("Gym outfits", "Roupas de Ginásio"),
+         T("Choose what you wear in Gym challenges, at the changing room door in Gym lobbies.",
+           "Escolha o que vestir nos desafios de Ginásio, na porta do vestiário na entrada dos Ginásios.")},
+        {T("Black menus", "Menus pretos"),
+         T("Black menus and battle panels, and grey message boxes. Hides the Y-Comm button and stamps while you walk around; Y-Comm still works.",
+           "Menus e painéis de batalha pretos, e caixas de mensagem cinza. Esconde o botão e os selos do Y-Comm enquanto você anda; o Y-Comm continua funcionando.")},
+        {T("Black menus, X and Y swapped", "Menus pretos, X e Y trocados"),
+         T("The same, including the hidden Y-Comm button, and button pictures show X as Y and Y as X. For an Xbox controller with the Western layout (Game page).",
+           "O mesmo, inclusive o botão do Y-Comm escondido, e os ícones dos botões mostram X como Y e Y como X. Para um controle de Xbox com o layout Ocidental (página Jogo).")},
+    };
+    ui_heading(T("Included", "Incluídos"));
+    for (int i = 0; i < INCLUDED_MODS; i++) {
+        ImGui::PushID(i);
+        IncludedState state = included_mod_state(i);
+        bool usable = state == INCLUDED_USABLE;
+        ImGui::BeginDisabled(!usable || making);
+        ui_pill_row();
+        float h = ImGui::GetFrameHeight();
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddText(ImVec2(p.x, p.y + (h - ImGui::GetTextLineHeight()) * 0.5f),
+                                            ImGui::GetColorU32(ImGuiCol_Text), mods[i].name);
+        bool on = usable && included_mod_on(i);
+        if (mod_switch("##included", ImGui::GetCurrentWindow()->WorkRect.Max.x - ui_inset() * 0.6f - h * 1.45f, on)) {
+            included_mod_switch(i, !on);
+            save_mods();
+        }
+        if (i != INCLUDED_GYM_OUTFITS) ui_tip(T("Only one of the two black menus can be on.", "Só um dos dois menus pretos pode ficar ligado."));
+        ImGui::EndDisabled();
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextDisabled("%s", mods[i].what);
+        if (state == INCLUDED_NEEDS_SWORD_132)
+            ImGui::TextUnformatted(T("Works only with Pokémon Sword 1.3.2.", "Funciona só com Pokémon Sword 1.3.2."));
+        if (state == INCLUDED_HAS_RIVAL)
+            ImGui::Text(g_pt ? "Para usar, desligue \"%s\" abaixo: ele muda as mesmas telas." : "To use it, turn off \"%s\" below: it changes the same screens.",
+                        included_mod_rival(i));
+        if (included_mods_making() == INCLUDED_FAILED && included_mods_failed() == i && on)
+            ImGui::TextColored(k_red, "%s", T("Couldn't be made from your game files. Turn it off to play without it. The reason is in lasrecomp.log.",
+                                              "Não foi possível criá-lo a partir dos seus arquivos do jogo. Desligue para jogar sem ele. O motivo está em lasrecomp.log."));
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0, 4 * g_scale));  // (its text is nearer to its own switch than to the next one)
+        ImGui::PopID();
+    }
+}
+
 static void mods_section(SDL_Window *win, int inst) {
     static const SDL_DialogFileFilter filters[] = {{"Mod (.zip, .rar, .7z)", "zip;rar;7z"}};
+    ui_heading(T("Your mods", "Seus mods"));
     ImGui::PushTextWrapPos(0);
     ImGui::TextUnformatted(T("Mods that replace the game's files (a romfs folder, as Atmosphere's LayeredFS): translations, textures, models. "
                              "Mods of the game's code (exefs, IPS patches, cheats) don't work in this port.",
                              "Mods que trocam arquivos do jogo (uma pasta romfs, como o LayeredFS do Atmosphere): traduções, texturas, modelos. "
                              "Mods do código do jogo (exefs, patches IPS, cheats) não funcionam neste port."));
-    ImGui::PopTextWrapPos();
-    ui_heading(T("Mods", "Mods"));
-    ImGui::PushTextWrapPos(0);
-    ImGui::TextDisabled("%s", T("Turn on the ones to use (several at once). Where two change the same file, the higher one wins: the arrows move it.",
-                                "Ligue os que vão ser usados (vários ao mesmo tempo). Se dois trocam o mesmo arquivo, vale o de cima: as setas mudam a ordem."));
+    ImGui::TextDisabled("%s", T("Turn on the ones to use (several at once). Where two change the same file, the higher one wins: the arrows move it. "
+                                "Yours win over the included ones.",
+                                "Ligue os que vão ser usados (vários ao mesmo tempo). Se dois trocam o mesmo arquivo, vale o de cima: as setas mudam a ordem. "
+                                "Os seus valem mais que os incluídos."));
     ImGui::PopTextWrapPos();
     // each mod a row: its name (cut short with "..." when long: the whole of it in the tip), an on / off switch and the
     // arrows that move it up / down at the row's right end (bare on the pill; a circle under the mouse)
@@ -294,18 +364,12 @@ static void mods_section(SDL_Window *win, int inst) {
         ImVec2 ts = ImGui::CalcTextSize(g_mods[i]);
         float ty = p.y + (h - ts.y) * 0.5f;
         ImGui::RenderTextEllipsis(dl, ImVec2(p.x, ty), ImVec2(nmax, ty + ts.y), nmax, nmax, g_mods[i], NULL, &ts);
-        // the switch: green with the knob at the right when on
-        ImGui::SetCursorScreenPos(ImVec2(sx, p.y));
-        if (ImGui::InvisibleButton("##on", ImVec2(sw, h))) g_mod_on[i] = !g_mod_on[i];
+        if (mod_switch("##on", sx, g_mod_on[i])) g_mod_on[i] = !g_mod_on[i], save_mods();
         const char *lang = mod_language(g_mods[i]);
         char tip[320];
         if (lang) snprintf(tip, sizeof tip, g_pt ? "%s: troca os textos em %s." : "%s: replaces the %s texts.", g_mods[i], lang_name(lang));
         else snprintf(tip, sizeof tip, "%s", g_mods[i]);
         ui_tip(tip);
-        float th = h * 0.62f, cy = p.y + h * 0.5f, kr = th * 0.5f - 3 * g_scale, kx = g_mod_on[i] ? sx + sw - th * 0.5f : sx + th * 0.5f;
-        dl->AddRectFilled(ImVec2(sx, cy - th * 0.5f), ImVec2(sx + sw, cy + th * 0.5f),
-                          g_mod_on[i] ? ImGui::GetColorU32(ImGuiCol_PlotHistogram) : ImGui::GetColorU32(IM_COL32(200, 208, 176, 255)), th * 0.5f);
-        dl->AddCircleFilled(ImVec2(kx, cy), kr, ImGui::GetColorU32(IM_COL32_WHITE));
         ImGui::SetCursorScreenPos(ImVec2(ax, p.y));
         ImGui::BeginDisabled(i == 0);
         if (ImGui::ArrowButton("##up", ImGuiDir_Up)) move = i, dir = -1;
@@ -324,8 +388,9 @@ static void mods_section(SDL_Window *win, int inst) {
         bool on = g_mod_on[move];
         memcpy(name, g_mods[move], sizeof name), memcpy(g_mods[move], g_mods[j], sizeof name), memcpy(g_mods[j], name, sizeof name);
         g_mod_on[move] = g_mod_on[j], g_mod_on[j] = on;
+        save_mods();
     }
-    if (!g_nmods) ImGui::TextDisabled("%s", T("No mods in the mods folder yet: the game as it is.", "Nenhum mod na pasta mods ainda: o jogo original."));
+    if (!g_nmods) ImGui::TextDisabled("%s", T("No mods in the mods folder yet.", "Nenhum mod na pasta mods ainda."));
     ui_group_gap();
     if (inst == MOD_INSTALL_RUNNING) ImGui::TextDisabled("%s", T("Installing the mod...", "Instalando o mod..."));
     else if (ui_button(T("Install a mod...", "Instalar mod..."))) SDL_ShowOpenFileDialog(picked_mod, NULL, win, filters, 1, NULL, false);
@@ -454,7 +519,11 @@ extern "C" void launcher_lg_run(const char *root) {
     bool full = g_settings.fullscreen, wildb = g_settings.wild_battle, skipc = g_settings.skip_controller;
     mods_reload(g_settings.mod);  // (the folders under mods/: runtime/mods.h)
     long shot_at = getenv("LARECOMP_LAUNCHER_SHOT") ? atol(getenv("LARECOMP_LAUNCHER_SHOT")) : 0, frame = 0;
-    bool autoplay = getenv("LARECOMP_LAUNCHER_AUTOPLAY") != NULL, play = false;
+    bool autoplay = getenv("LARECOMP_LAUNCHER_AUTOPLAY") != NULL;
+    bool play = false;       // the game starts
+    bool pressed = false;    // Play was pressed: the included mods that are on are made first
+    bool making = false;     // they are being made
+    const char *press_test = getenv("LARECOMP_LAUNCHER_PRESS");
     const char *keys_test = getenv("LARECOMP_LAUNCHER_KEYS");
     enum { TAB_GAME, TAB_GRAPHICS, TAB_IMAGE, TAB_CONTROLS, TAB_MULTIPLAYER, TAB_MODS, NTABS };
     int tab = getenv("LARECOMP_LAUNCHER_TAB") ? atoi(getenv("LARECOMP_LAUNCHER_TAB")) : keys_test ? TAB_CONTROLS : TAB_GAME;
@@ -493,9 +562,12 @@ extern "C" void launcher_lg_run(const char *root) {
         if ((inst != last_install && inst == MOD_INSTALL_DONE) || focus_back) {  // a new mod (installed, or copied by hand)
             char was[sizeof g_settings.mod], want[sizeof g_settings.mod + 130];
             mods_active(was, sizeof was);
-            if (inst != last_install && inst == MOD_INSTALL_DONE) snprintf(want, sizeof want, "%s%s%s", mod_install_name(), was[0] ? "|" : "", was);
+            bool installed = inst != last_install && inst == MOD_INSTALL_DONE;
+            if (installed) snprintf(want, sizeof want, "%s%s%s", mod_install_name(), was[0] ? "|" : "", was);
             else snprintf(want, sizeof want, "%s", was);  // (a new one installed: on, and first)
             mods_reload(want);
+            mods_changed();
+            if (installed) save_mods();
         }
         last_install = inst;
         bool ready = !setup_running() && setup_ready();
@@ -504,7 +576,11 @@ extern "C" void launcher_lg_run(const char *root) {
             snprintf(img, sizeof img, "%s/romfs.bin", root && *root ? root : "extracted");
             shader_prep_start_image(img);
         }
-        if (autoplay && ready && inst != MOD_INSTALL_RUNNING) play = true;
+        if (autoplay && ready && inst != MOD_INSTALL_RUNNING) pressed = true, autoplay = false;
+        if (pressed && !making) included_mods_make_start(), making = true;  // (a moment; nothing to make: at once)
+        pressed = false;
+        if (making && included_mods_making() == INCLUDED_MADE) making = false, play = true, mods_changed();
+        if (making && included_mods_making() == INCLUDED_FAILED) making = false, tab = TAB_MODS;  // (the page says which)
         if (!vk_frame_begin(bg)) { SDL_Delay(16); continue; }
         if (keys_test && strchr(keys_test, ':') && frame == 5) {  // "<slot>:<key name>": the key pressed for the test
             SDL_Event k = {};
@@ -512,6 +588,20 @@ extern "C" void launcher_lg_run(const char *root) {
             k.key.scancode = SDL_GetScancodeFromName(strchr(keys_test, ':') + 1);
             k.key.down = true;
             SDL_PushEvent(&k);
+        }
+        if (press_test && *press_test && frame >= 20 && frame % 10 == 0) {  // the next key of the test
+            char key[32];
+            snprintf(key, sizeof key, "%.*s", (int)strcspn(press_test, "|"), press_test);
+            press_test += strlen(key) + (press_test[strlen(key)] == '|');
+            for (int down = 1; down >= 0; down--) {
+                SDL_Event k = {};
+                k.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+                k.key.windowID = SDL_GetWindowID(win);
+                k.key.key = SDL_GetKeyFromName(key);
+                k.key.scancode = SDL_GetScancodeFromName(key);
+                k.key.down = down;
+                ImGui_ImplSDL3_ProcessEvent(&k);
+            }
         }
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplSDL3_NewFrame();
@@ -603,11 +693,11 @@ extern "C" void launcher_lg_run(const char *root) {
             ImGui::PushStyleColor(ImGuiCol_Text, gold_text);
             ImGui::PushFont(fonts.title);
             ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0);
-            ImGui::BeginDisabled(!ready);
+            ImGui::BeginDisabled(!ready || making);
             if (frame == 0 && ready) ImGui::SetKeyboardFocusHere();
-            if (ImGui::Button(T("Play", "Jogar"), ImVec2(-FLT_MIN, play_h))) {
+            if (ImGui::Button(making ? T("Starting...##play", "Iniciando...##play") : T("Play##play", "Jogar##play"), ImVec2(-FLT_MIN, play_h))) {
                 if (preparing) ImGui::OpenPopup("##prepwarn");
-                else play = true;
+                else pressed = true;
             }
             ImGui::EndDisabled();
             ImGui::PopStyleVar();
@@ -629,7 +719,7 @@ extern "C" void launcher_lg_run(const char *root) {
                 float bw = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
                 if (ImGui::Button(T("Wait", "Esperar"), ImVec2(bw, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
                 ImGui::SameLine();
-                if (ImGui::Button(T("Play anyway", "Jogar mesmo assim"), ImVec2(bw, 0))) { play = true; ImGui::CloseCurrentPopup(); }
+                if (ImGui::Button(T("Play anyway", "Jogar mesmo assim"), ImVec2(bw, 0))) { pressed = true; ImGui::CloseCurrentPopup(); }
                 ImGui::EndPopup();
             }
             if (!ready && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
@@ -689,6 +779,7 @@ extern "C" void launcher_lg_run(const char *root) {
                 if (shown_tab != tab && ImGui::GetIO().NavVisible) ImGui::SetKeyboardFocusHere();
                 ui_page_multiplayer_settings();
             } else {
+                included_section(making);
                 mods_section(win, inst);
             }
             shown_tab = tab;

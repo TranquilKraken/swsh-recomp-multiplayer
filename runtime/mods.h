@@ -15,14 +15,20 @@ extern "C" {
 #endif
 
 #define MODS_MAX 32
+#define MODS_DIRS_MAX (MODS_MAX + 3)  // the player's own, and the ones that come with the port (runtime/includedmods.h)
 // The folders under mods/ that hold a romfs/: names[i] (up to MODS_MAX). Returns how many.
 int mods_list(char names[][128], int max);
 // The mods/ folder, made if missing, as an absolute path (the start screen opens it)
 const char *mods_dir_abs(void);
-// The active mods' romfs/ folders, the first one's files first (up to max). Returns how many.
+// The active mods' romfs/ folders, the first one's files first (up to max): the player's own, then the included ones, so
+// the player's win where both change a file. Returns how many.
 int mod_romfs_dirs(const char **out, int max);
 // The active mods' names, "<name> | <name>", or "none" ("not read yet" before the game's first file). For the crash report: only what is already known, no disk access.
 void mods_active_names(char *out, size_t cap);
+// The name of the first active mod of the player's own (not an included one) that replaces this RomFS path, or NULL
+const char *mod_with_file(const char *path);
+// The folders of the mods are not what they were: look at them again
+void mods_changed(void);
 // path: a RomFS path ("bin/message/English/..."). True with the host file when an active mod replaces it (the first).
 bool mod_romfs_override(const char *path, char *out, size_t cap);
 // The language whose texts a mod replaces (its romfs/bin/message/<language>/), as a language code ("en-US"), or NULL
