@@ -10,6 +10,8 @@
 // With 60 updates per second the same numbers type twice as fast, so there the gap between two letters is made twice as
 // long. (The game also has a table for 60 updates per second. It isn't used here: its Slow is a third faster than this one,
 // and its Fast a third slower outside the Latin alphabet.)
+//
+// A message that is there at once can also be over at once, sooner than the game expects: see box_animation_ended_hook.
 #include "../hle.h"
 #include "../settings.h"
 
@@ -20,6 +22,7 @@ bool swsh60_enabled(void);  // runtime/hle/swsh60.c: the game runs at 60 fps
 #define SET_SPEED 0x70013bcfa0ull       // (x0 = the text, w1 = the text speed, w2 = 1: it counts 60 updates per second)
 #define SET_HELD_SPEED 0x70006800d0ull  // (x0 = the text, w1 = interval, w2 = tries): for this update, a button is held
 #define SET_CLOSING 0x7000680090ull     // (x0 = the text, w1 = how it closes, w2 = updates it stays when it closes by itself)
+#define BOX_ANIMATION_ENDED 0x700095a270ull  // (x0 = the battle's message box, w1 = which of its animations has ended)
 
 // In the text, one byte each: the numbers in use, and the ones it goes back to after an update with a button held
 #define TEXT_INTERVAL 0x9d
@@ -28,7 +31,11 @@ bool swsh60_enabled(void);  // runtime/hle/swsh60.c: the game runs at 60 fps
 #define TEXT_BASE_TRIES 0xa6
 #define TEXT_COUNTS_60 0x19c  // (two bytes) 1: the pauses written into a message count 60 updates per second
 
+// In the battle's message box, one byte: 1 from the moment it is opened until it is told to close
+#define BOX_OPEN 0x689
+
 enum { SPEED_FAST = 2, SPEED_WHOLE = 3 };  // two of the game's own text speeds
+enum { BOX_OPENING = 2 };  // one of the box's animations (closing is 3)
 
 // A count that takes n + 1 updates, for twice as many updates (the game keeps it in a byte)
 static uint8_t twice_as_long(uint32_t n) { return n > 127 ? 255 : (uint8_t)(2 * n + 1); }
@@ -65,6 +72,17 @@ static int set_closing_hook(Cpu *c, uint64_t addr) {
     return 0;
 }
 
+// The battle's message box shows itself when its opening animation ends (5 frames) and hides when its closing one does (3).
+// Closing doesn't stop the opening. The game never needed that: its text is still typing while the box opens. But with a
+// faster text speed and a press of A in the box's first moments the message is over by then, the box closes before it has
+// finished opening, and the late "opened" showed it again: it stayed there, over the battle's menus, until the next message.
+// So "opened" counts only while the box is still meant to be open.
+static int box_animation_ended_hook(Cpu *c, uint64_t addr) {
+    (void)addr;
+    const uint8_t *box = (const uint8_t *)(uintptr_t)c->x[0];
+    return (uint32_t)c->x[1] == BOX_OPENING && !box[BOX_OPEN];  // 1: the game's own handler doesn't run
+}
+
 static bool g_known;
 bool textspeed_known(void) { return g_known; }  // (the F12 menu: the choice is offered)
 
@@ -77,4 +95,5 @@ void textspeed_configure(bool sword132) {
     rt_register_fnhook_abs(SET_SPEED, set_speed_hook);
     rt_register_fnhook_abs(SET_HELD_SPEED, set_held_speed_hook);
     rt_register_fnhook_abs(SET_CLOSING, set_closing_hook);
+    rt_register_fnhook_abs(BOX_ANIMATION_ENDED, box_animation_ended_hook);
 }
