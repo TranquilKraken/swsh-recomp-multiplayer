@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.5.1 (2026-12-27)
+
+### Fixes
+- **In multiplayer, the other player's character didn't move in the Wild Area**: it stood still and jumped to a new place
+  now and then. It now runs from place to place. Everyone in the room needs this version: the fault was in what each copy
+  sent about its own player. Short stops remain, because a new position arrives only about once a second.
+- **At 60 fps, the other player would have walked at double speed** (Sword 1.3.2). They now move as fast as at 30 fps.
+
+### For testers and developers
+- The id a copy sends starts with the console's "pseudo device id" (`IApplicationFunctions` 50, `runtime/services/am.c`),
+  which was never answered. The game takes an id that starts with zeros for one not filled in, and set the character down
+  anew at every position received. It is now this install's player id.
+- Tried with two copies on one PC, on foot: the other player runs at 562 units/s at 30 fps and 547 at 60. Link Trades
+  still reach the trading screen. Not tried: the bike, camps, *Shield*, 1.0.0.
+
 ## 0.5.0 (2026-12-27)
 
 ### New

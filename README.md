@@ -16,8 +16,8 @@ copies of this version directly to each other. It does not connect to Nintendo's
 3. Press **Play**. If Windows asks, allow the game on your network. **F12** > **Multiplayer** shows who is connected.
 4. In the game, open Y-Comm and use local communication.
 
-**Tested:** Link Trades between two copies on one PC, with *Sword*. **Not tested yet:** two separate PCs, Tailscale, Link
-Battles, Max Raid Battles, *Shield*. Save in the game before you try it.
+**Tested:** Link Trades and seeing each other in the Wild Area, between two copies on one PC, with *Sword*. **Not tested
+yet:** two separate PCs, Tailscale, Link Battles, Max Raid Battles, *Shield*. Save in the game before you try it.
 
 **Only play with people you trust.** The room name keeps groups apart, but it isn't a password, and what is sent between
 players isn't encrypted by the game (Tailscale encrypts its own connections).
