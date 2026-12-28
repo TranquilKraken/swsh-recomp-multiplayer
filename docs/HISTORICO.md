@@ -297,3 +297,16 @@ código em `runtime/hle/wildbattle.c`; opção "Batalhas selvagens (experimental
   minutos o que três rodadas manuais não mostraram. (3) O `LARECOMP_HOOK_DUMP` exige o endereço completo do guest.
 - **Falta:** XP dividido (metade ao derrotar, metade ao capturar), natureza e shiny do Pokémon tocado, formas
   regionais (a tabela de golpes usa o índice da espécie), batalha de Pokémon grandes/auras e teste em mais áreas.
+
+## Linux e Steam Deck (28/12/2026, não testado num Steam Deck nem com o jogo real)
+Objetivo: instalar e jogar pelo Recomp Launcher no Steam Deck. Como compilar e testar: [STEAM-DECK.md](STEAM-DECK.md).
+- **O ramo Linux do LAS Recomp não compilava mais.** Faltavam `#include` (`movie.c`, `mods.c`, `platform/linux.c`), SDL 3.4
+  (`SDL_LoadPNG`) e um clang com `__builtin_elementwise_fma` (17 ou mais novo; o Ubuntu 22.04 tem até o 15), e `exec.c` usava
+  `__ImageBase`, que só existe no Windows (no ELF, `__ehdr_start`).
+- **Compilador sem os cabeçalhos do sistema.** O SteamOS não traz `/usr/include`; sem alvo, o `zig cc` procura os do sistema.
+  `gamebuild.c` passa `-target x86_64-linux-gnu.2.35` e ele usa os que traz. Testado num Arch sem `/usr/include`.
+- **Pasta de dados.** No Linux era `~/.local/share/lasrecomp`, a do LAS Recomp, com os arquivos de outro jogo. Agora é
+  `swsh-recomp-multiplayer`, ou a que o Recomp Launcher indica.
+- **`--play` sem jogo pronto** terminava com erro; agora abre a tela inicial.
+- **Instalar mods** chamava o `tar.exe` do Windows; no Linux usa `bsdtar`, `7z` ou `unzip`, e acha `RomFS` com maiúsculas.
+- **Bibliotecas da Steam.** O executável usa RPATH e não RUNPATH, que perde para o `LD_LIBRARY_PATH` que a Steam põe.

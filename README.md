@@ -23,7 +23,7 @@ yet:** two separate PCs, Tailscale, Link Battles, Max Raid Battles, *Shield*. Sa
 players isn't encrypted by the game (Tailscale encrypts its own connections).
 
 **To install with Recomp Launcher**, add this repository's link. It installs beside the original SwSh Recomp, with saves
-and settings of its own.
+and settings of its own. On a Steam Deck, see [Steam Deck](#steam-deck).
 
 ### What this version adds
 
@@ -58,6 +58,8 @@ everything else is the original.
 - The start screen's page list works with the keyboard, its text fields open the on-screen keyboard with a controller,
   and long descriptions wrap instead of running off the window.
 
+- A native **Linux** build, an AppImage made for the Steam Deck and Recomp Launcher ([Steam Deck](#steam-deck)).
+
 **In the code**
 
 | Part | Files |
@@ -74,14 +76,15 @@ everything else is the original.
 | The outfit worn in Gym challenges | `runtime/hle/gymoutfit.c` |
 | The crash report's summary | `runtime/dispatch.c`, `runtime/mods.c` |
 | Multiplayer page and tab | `runtime/ui/multiplayer_ui.mm`, with changes to the other files in `runtime/ui` |
+| Linux: the AppImage, setup without a window for Recomp Launcher, the Steam Deck's defaults | `runtime/platform/linux.c`, `runtime/main.c` (`--prepare`), `tools/make_appimage.sh`, `tools/release` |
 | Settings and startup | `runtime/settings.c`, `runtime/main.c`, `runtime/services/fs.c`, `Makefile` |
-| Tests, without the game: `tests/runtime/vnet_test.sh` | `tests/runtime` |
+| Tests, without the game: `tests/runtime/vnet_test.sh`, `tests/linux/appimage_test.sh` | `tests/runtime`, `tests/linux` |
 
 **The release zip** is the original 0.3.3 release with `SwShRecomp.exe`, `lasrecomp.dll.a` and `README.txt` replaced,
 and the `modbuilder` folder (makes the included mods) added.
 [Compare the source with the original](https://github.com/raulzrrs/swsh-recomp/compare/main...TranquilKraken:swsh-recomp-multiplayer:main).
 
-The rest of this page is the original project's, except for the credits added for this version.
+The rest of this page is the original project's, except for the Steam Deck section and the credits added for this version.
 
 ---
 
@@ -152,7 +155,7 @@ this port has:
 
 | | |
 |---|---|
-| OS | Windows 10 or 11, 64-bit |
+| OS | Windows 10 or 11, 64-bit; or Linux with glibc 2.35 or newer (SteamOS 3.5+, Ubuntu 22.04+) |
 | CPU | x86-64 with AVX2, FMA and BMI2 (Intel Haswell / AMD Zen or newer) |
 | GPU | Vulkan 1.3 |
 | RAM | about 5 GB while playing |
@@ -183,6 +186,35 @@ update, unzip a new release over it.
 CPU; the title screen runs slower meanwhile, and the game is playable). After that a first visit to a place mostly just
 links what was prepared; what isn't in the game files is still compiled when first seen, which can hitch for a moment.
 
+## Steam Deck
+
+> [!NOTE]
+> **Not tried on a real Steam Deck, or with the real game on Linux, yet.** The setup, the recompiling and the start screen
+> were tested on Linux with a stand-in for the game. Reports are very welcome.
+
+You need the release's `SwShRecomp-<version>-linux-x86_64.AppImage` (releases up to 0.5.1 have only the Windows zip) and
+your own game, extracted (`exefs` and `romfs`, with the 1.3.2 update), on the Deck or an SD card.
+
+**With [Recomp Launcher](https://github.com/elripalda/RecompLauncher)**
+
+1. Add this repository's link and install the game.
+2. In its setup, pick the folder that holds `exefs` and `romfs`. It copies the files and recompiles the game for the Deck,
+   once. **This can take hours**: keep the Deck plugged in and awake. About 18 GB must be free.
+3. Press **Play**. The game opens by itself, full screen, in Desktop Mode or Game Mode. The first start prepares its
+   shaders and runs slower until that is done.
+
+An update of this port may recompile the game again, from the files it kept.
+
+**Without it**, open the AppImage in Desktop Mode and use the start screen as on Windows. Everything is then kept in
+`~/.local/share/swsh-recomp-multiplayer`.
+
+- The buttons match the letters on the Deck (A is the bottom one). The **View and Menu** buttons together open the
+  settings, where the game can also be closed.
+- Start with 30 fps. It draws at the screen's size; shadows start at the game's own resolution. All of it can be changed.
+- The start screen's folder and file windows may not open in Game Mode. Do that part in Desktop Mode.
+- Saves (`save-sword`, `save-shield`), settings and `lasrecomp.log` are in the game's `recompdata` folder in Recomp
+  Launcher. If something goes wrong, open an issue with that log.
+
 ## Known issues
 
 - During the first start's shader preparation the game runs slower, and a few shaders (those not in the game files)
@@ -195,7 +227,8 @@ links what was prepared; what isn't in the game files is still compiled when fir
   `0100abf008969002` The Crown Tundra); the game packs it at the next start. The DLC areas come with the 1.3.x
   update, which the game must be set up from. `.nsp` / `.nca` packages are not opened
 - Memory use grows slowly over long sessions (being investigated)
-- Only tested on an NVIDIA GPU (RTX 3080): AMD, Intel and integrated GPUs are not tested yet; reports are welcome
+- Only tested on an NVIDIA GPU (RTX 3080): AMD (the Steam Deck's too), Intel and integrated GPUs are not tested yet; reports
+  are welcome
 - Nintendo's online services are not supported; for playing with friends, see [Multiplayer](#multiplayer-test-version)
 
 Crashes: please open an issue with `lasrecomp.log` ([CONTRIBUTING.md](CONTRIBUTING.md)). What changed in each
@@ -203,7 +236,8 @@ release: [CHANGELOG.md](CHANGELOG.md).
 
 ## Building from source
 
-Step by step in [docs/COMPILAR-WINDOWS.md](docs/COMPILAR-WINDOWS.md) (in Portuguese). The technical documentation is
+Step by step in [docs/COMPILAR-WINDOWS.md](docs/COMPILAR-WINDOWS.md), and for Linux in
+[docs/STEAM-DECK.md](docs/STEAM-DECK.md) (both in Portuguese). The technical documentation is
 in [docs/engineering](docs/engineering/README.md) (architecture, runtime and graphics audits, performance baseline,
 known issues, the study of how other Switch recomp ports handle shaders); how each problem was solved is in
 [docs/HISTORICO.md](docs/HISTORICO.md). The history of the Let's Go port this one grew from is kept in

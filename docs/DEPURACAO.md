@@ -6,6 +6,8 @@ Tudo o que foi usado para diagnosticar o port. As variáveis de ambiente valem p
 ## Execução e entrada
 | Variável | Efeito |
 |---|---|
+| `RECOMPLAUNCHER_DATA`, `RECOMPLAUNCHER_MODE`, `RECOMPLAUNCHER_PAD` | postas pelo Recomp Launcher ([STEAM-DECK.md](STEAM-DECK.md)): pasta de dados (só no Linux), `bigpicture` = tela cheia, `xbox` = botões de Xbox na primeira vez (só no Linux) |
+| `SteamDeck=1` | posta pela Steam: usa os padrões do Steam Deck no que o `larecomp.ini` não disser (serve para testar num PC com Linux) |
 | `LARECOMP_INPUT="frame:BOTAO:frames,..."` | entrada roteirizada (A, B, X, Y, L, R, PLUS, MINUS, direções, STICK_*). Desliga o controle real durante o teste |
 | `LARECOMP_NPAD=handheld\|fullkey\|dual\|left\|right` | como o controle do PC aparece para o jogo (padrão: `handheld`) |
 | `LARECOMP_FPS=<n>` | força n fps (padrão: o intervalo do jogo, 30 fps; `0` = sem limite) |

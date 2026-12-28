@@ -1,0 +1,67 @@
+# The Linux build (Steam Deck): make appimage on Ubuntu 22.04, then tests/linux/appimage_test.sh. Publishing a release adds the
+# AppImage to it, beside the Windows zip put there by hand. No game files are used.
+name: Linux
+on:
+  push:
+    paths: [runtime/**, tools/**, third_party/**, tests/linux/**, tests/runtime/**, Makefile, .github/workflows/linux.yml]
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          bash tools/setup_linux.sh
+          apt-get install -y -q --no-install-recommends xvfb mesa-vulkan-drivers iproute2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/deps-linux
+            build/llvm-dl
+            build/zig-dl
+            build/appimage-dl
+          key: linux-${{ hashFiles('tools/build_deps_linux.sh', 'tools/setup_linux.sh', 'tools/fetch_clang_linux.sh', 'tools/fetch_zig.sh', 'tools/make_appimage.sh') }}
+      - name: Libraries and compilers
+        run: |
+          git config --global --add safe.directory '*'
+          make deps-linux
+          bash tools/fetch_clang_linux.sh
+          bash tools/fetch_zig.sh
+      - name: Helpers
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q -r tools/requirements.txt
+          make gen-helper mod-helper
+      - name: AppImage
+        run: make -j"$(nproc)" appimage
+      - name: Test
+        run: |
+          tests/linux/appimage_test.sh build/dist/*.AppImage
+          PATH="$PWD/build/llvm/bin:$PATH" bash tests/runtime/vnet_test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SwShRecomp-linux
+          path: build/dist/*.AppImage
+          if-no-files-found: error
+          compression-level: 0
+  release:
+    if: github.event_name == 'release'
+    needs: appimage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SwShRecomp-linux
+      - run: gh release upload "$TAG" ./*.AppImage --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

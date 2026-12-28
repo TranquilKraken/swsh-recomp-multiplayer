@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SwSh Recomp Multiplayer
+Comment=A native port made from your own copy of the game
+Exec=SwShRecomp
+Icon=swsh-recomp-multiplayer
+Categories=Game;
+Terminal=false

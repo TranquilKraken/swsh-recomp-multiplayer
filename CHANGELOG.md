@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **A native Linux build for the Steam Deck**, `SwShRecomp-<version>-linux-x86_64.AppImage`, made to be installed with Recomp
+  Launcher: its setup asks for the extracted game, recompiles it without opening a window, and Play goes straight to the
+  game. Not tried on a real Steam Deck or with the real game on Linux yet.
+- On a Steam Deck the first start is full screen, with the buttons as printed on it and the game's own shadow resolution.
+- Both releases now tell Recomp Launcher where the saves are, so it can back them up, and which settings it can show.
+- If the system can't open a window to pick a folder or a file, the start screen says so.
+
+### For testers and developers
+- `--prepare --game=<folder>` does the start screen's setup without a window, for launchers (`docs/STEAM-DECK.md`).
+- `--play` opens the start screen when the game isn't set up, or its code is another version's. It used to end with an error.
+- `make appimage`, `.github/workflows/linux.yml` (which adds the AppImage to a published release) and
+  `tests/linux/appimage_test.sh`.
+
 ## 0.5.1 (2026-12-27)
 
 ### Fixes

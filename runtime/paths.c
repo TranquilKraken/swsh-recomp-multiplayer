@@ -88,6 +88,11 @@ void rt_paths_init(void) {
     char root[1024];
     const char *env = getenv("LARECOMP_DATA_ROOT");
     if (env && *env) snprintf(root, sizeof root, "%s", env);
+#ifdef __linux__
+    // (runtime/platform/linux.c puts the log there by the same rules. Not on Windows: installs from before keep their
+    // game files and saves next to the .exe)
+    else if ((env = getenv("RECOMPLAUNCHER_DATA")) && *env == '/') snprintf(root, sizeof root, "%s", env);
+#endif
     else if (is_dir("extracted")) snprintf(root, sizeof root, "%s", g_start), g_dev = true;  // dev / portable: as before
     else if (snprintf(root, sizeof root, "%s/../extracted", g_exe_dir), is_dir(root))  // exe in build/ or build/jogo/,
         snprintf(root, sizeof root, "%s/..", g_exe_dir), g_dev = true;               // started by double-click: the
@@ -97,10 +102,10 @@ void rt_paths_init(void) {
 #ifdef _WIN32
         snprintf(root, sizeof root, "%s", g_exe_dir);
 #elif defined(__linux__)
-        // (the AppImage is read-only): $XDG_DATA_HOME/lasrecomp, ~/.local/share/lasrecomp by default
+        // (the AppImage is read-only)
         const char *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
-        if (xdg && *xdg == '/') snprintf(root, sizeof root, "%s/lasrecomp", xdg);
-        else snprintf(root, sizeof root, "%s/.local/share/lasrecomp", home && *home ? home : "/tmp");
+        if (xdg && *xdg == '/') snprintf(root, sizeof root, "%s/" RT_LINUX_DATA, xdg);
+        else snprintf(root, sizeof root, "%s/.local/share/" RT_LINUX_DATA, home && *home ? home : "/tmp");
 #else
         const char *home = getenv("HOME");
         snprintf(root, sizeof root, "%s/Library/Application Support/" RT_BUNDLE_ID, home && *home ? home : "/tmp");

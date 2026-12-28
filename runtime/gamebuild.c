@@ -159,7 +159,17 @@ bool gamebuild_available(void) {
 
 static void compiler(Args *a, const Tools *t) {
     add(a, t->cc);
-    if (t->zig) add(a, "cc");
+    if (!t->zig) return;
+    add(a, "cc");
+#if defined(__linux__)
+    // Without a target zig looks for the system's own C headers, which a Steam Deck doesn't have (SteamOS ships none).
+    // With one it uses those it brings; 2.35 is the glibc the release itself needs.
+#if defined(__aarch64__)
+    add(a, "-target"), add(a, "aarch64-linux-gnu.2.35");
+#else
+    add(a, "-target"), add(a, "x86_64-linux-gnu.2.35");
+#endif
+#endif
 }
 
 // ------------------------------------------------------------------ generator progress (its log)

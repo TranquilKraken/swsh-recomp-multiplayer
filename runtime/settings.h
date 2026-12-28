@@ -96,6 +96,7 @@ typedef struct {
 extern Settings g_settings;
 
 void settings_load(void);
+bool settings_start_fullscreen(void);  // the player's choice, or a screen with nothing but the game (Big Picture, Game Mode)
 void settings_save(void);
 void settings_clamp_color(void);  // brightness / contrast / saturation / SSAO into their ranges
 void settings_apply_levels(void);  // the SSAO / GI parameters from their levels, the upscaler from the anti-aliasing and pick

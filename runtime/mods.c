@@ -9,7 +9,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "gamesetup.h"
 #include "hle.h"
@@ -31,6 +33,16 @@ static bool find_romfs(const char *dir, int depth, char *out, size_t cap) {
     char p[1024];
     snprintf(p, sizeof p, "%s/romfs", dir);  // (RomFs / romfs: Windows names ignore case)
     if (is_dir(p)) { snprintf(out, cap, "%s", p); return true; }
+#ifndef _WIN32
+    DIR *any = opendir(dir);  // (RomFs, romFS...: here names don't ignore case)
+    if (!any) return false;
+    for (struct dirent *e; (e = readdir(any));) {
+        if (strcasecmp(e->d_name, "romfs")) continue;
+        snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
+        if (is_dir(p)) { closedir(any); snprintf(out, cap, "%s", p); return true; }
+    }
+    closedir(any);
+#endif
     if (depth <= 0) return false;
     const char *own = game_title_id("extracted/exefs"), *pair = game_pair_title_id("extracted/exefs");
     snprintf(p, sizeof p, "%s/%s", dir, own ? own : "0100187003A36000");  // (nothing set up: Eevee's, as before)
@@ -204,6 +216,28 @@ static char g_install_src[1024], g_install_name[128];
 int mod_install_state(void) { return g_install_state; }
 const char *mod_install_name(void) { return g_install_name; }
 
+// An archive (.zip, .rar, .7z) into mods/.install. 0: done
+static int unpack(const char *src) {
+#ifdef _WIN32  // Windows' own tar is libarchive's: it reads all three
+    char tar[600];
+    const char *sys = getenv("SystemRoot");
+    snprintf(tar, sizeof tar, "%s\\System32\\tar.exe", sys ? sys : "C:\\Windows");
+    const char *const tools[][8] = {{tar, "-xf", src, "-C", "mods/.install"}};
+#else  // libarchive's too (SteamOS and Arch have it: pacman needs it), else what else reads a .zip or a .7z
+    const char *const tools[][8] = {{"/usr/bin/bsdtar", "-xf", src, "-C", "mods/.install"},
+                                    {"/usr/bin/7z", "x", "-y", "-omods/.install", src},
+                                    {"/usr/bin/unzip", "-q", "-o", src, "-d", "mods/.install"}};
+#endif
+    int r = -1;
+    for (size_t i = 0; r != 0 && i < sizeof tools / sizeof *tools; i++) {
+        struct stat sb;
+        if (stat(tools[i][0], &sb)) continue;
+        PlatProc p = plat_spawn(tools[i], "mods/.install.log", false);
+        r = p ? plat_proc_wait(p, true) : -1;
+    }
+    return r;
+}
+
 static void *install_thread(void *arg) {
     (void)arg;
     const char *src = g_install_src, *base = src;
@@ -222,17 +256,12 @@ static void *install_thread(void *arg) {
     if (!name[0]) snprintf(name, sizeof name, "mod");
     mkdir("mods", 0755);
     const char *root = src;
-    if (!is_dir(src)) {  // an archive: Windows' own tar (libarchive: .zip, .rar, .7z) into mods/.install
+    if (!is_dir(src)) {  // an archive, unpacked into mods/.install
         rm_tree("mods/.install");
         mkdir("mods/.install", 0755);
-        char tar[600];
-        const char *sys = getenv("SystemRoot");
-        snprintf(tar, sizeof tar, "%s\\System32\\tar.exe", sys ? sys : "C:\\Windows");
-        const char *argv[] = {tar, "-xf", src, "-C", "mods/.install", NULL};
-        PlatProc p = plat_spawn(argv, "mods/.install.log", false);
-        int r = p ? plat_proc_wait(p, true) : -1;
+        int r = unpack(src);
         remove("mods/.install.log");
-        if (r != 0) { LOG("[mods] couldn't unpack %s (tar %d)\n", src, r); g_install_state = MOD_INSTALL_FAIL_UNPACK; goto done; }
+        if (r != 0) { LOG("[mods] couldn't unpack %s (%d)\n", src, r); g_install_state = MOD_INSTALL_FAIL_UNPACK; goto done; }
         root = "mods/.install";
     }
     {

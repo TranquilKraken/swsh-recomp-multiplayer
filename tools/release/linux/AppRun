@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs mounted (the AppImage itself) or unpacked anywhere (Recomp Launcher unpacks it: APPIMAGE isn't set then).
+here=$(dirname "$(readlink -f "$0")")
+exec "$here/usr/bin/SwShRecomp" "$@"
