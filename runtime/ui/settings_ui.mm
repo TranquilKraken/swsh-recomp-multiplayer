@@ -42,13 +42,15 @@ UiFonts ui_load_fonts(void) {
     static const ImWchar ranges[] = {0x20, 0xFF, 0x400, 0x45F, 0};  // (Latin-1: Portuguese accents; Cyrillic)
     UiFonts f = {};
     // (Segoe UI Semibold first: dark text on light pills, as the game's)
-    const char *paths[] = {"C:/Windows/Fonts/seguisb.ttf", "C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    char shipped[1024];  // (the Linux release's; a little smaller: its letters are wider than Segoe UI's, which the pages were laid out for)
+    if (!rt_resource("DejaVuSansCondensed.ttf", NULL, shipped, sizeof shipped)) shipped[0] = 0;
+    const char *paths[] = {shipped, "C:/Windows/Fonts/seguisb.ttf", "C:/Windows/Fonts/segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                            "/usr/share/fonts/TTF/DejaVuSans.ttf", "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf"};
     for (const char *p : paths) {
-        if (FILE *fp = fopen(p, "rb")) fclose(fp);  // (a missing file is an assertion in ImGui, not a NULL return)
+        if (FILE *fp = *p ? fopen(p, "rb") : NULL) fclose(fp);  // (a missing file is an assertion in ImGui, not a NULL return)
         else continue;
-        f.body = io.Fonts->AddFontFromFileTTF(p, 34, &cfg, ranges);
-        f.big = io.Fonts->AddFontFromFileTTF(p, 56, &cfg, ranges);
+        f.body = io.Fonts->AddFontFromFileTTF(p, p == shipped ? 31 : 34, &cfg, ranges);
+        f.big = io.Fonts->AddFontFromFileTTF(p, p == shipped ? 51 : 56, &cfg, ranges);
         break;
     }
     char baloo[1024];

@@ -2,9 +2,19 @@
 
 ## 0.6.0 (not released yet)
 
+For Windows and Linux: from here on both have the same version number.
+
 ### Fixes
 - **The game could close by itself at any moment, most often while a menu was opening or changing.** Three reports on
   0.5.1, all the same crash. Every earlier version has it too. It depends on timing, so it could take hours to show.
+
+### New
+- **A native Linux build for the Steam Deck**, `SwShRecomp-<version>-linux-x86_64.AppImage`, made to be installed with Recomp
+  Launcher: its setup asks for the extracted game, recompiles it without opening a window, and Play goes straight to the
+  game. Not tried on a real Steam Deck or with the real game on Linux yet.
+- On a Steam Deck the first start is full screen, with the buttons as printed on it and the game's own shadow resolution.
+- Both releases now tell Recomp Launcher where the saves are, so it can back them up, and which settings it can show.
+- If the system can't open a window to pick a folder or a file, the start screen says so.
 
 ### For testers and developers
 - The log of this crash ends with `svcBreak result 0xec01 = 2001-0118`. A `CancelSynchronization` that arrived while the
@@ -13,6 +23,10 @@
   leaves one behind when a job finishes while the wait is being set up. The game's main loop waits for its jobs that way
   and then frees memory, and the wait for the heap's lock got "cancelled".
 - New test: `tests/runtime/cancel_wait_test.c`, run by `tests/runtime/vnet_test.sh`.
+- `--prepare --game=<folder>` does the start screen's setup without a window, for launchers (`docs/STEAM-DECK.md`).
+- `--play` opens the start screen when the game isn't set up, or its code is another version's. It used to end with an error.
+- `make appimage`, `.github/workflows/linux.yml` (which adds the AppImage to a published release) and
+  `tests/linux/appimage_test.sh`.
 
 ## 0.5.1 (2026-12-27)
 

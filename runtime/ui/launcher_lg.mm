@@ -21,6 +21,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <atomic>
+
 #include "imgui.h"
 #include "imgui_internal.h"
 #include "imgui_impl_vulkan.h"
@@ -149,14 +151,27 @@ static void keys_section(void) {
 // ------------------------------------------------------------------ file dialogs (SDL calls back on any thread)
 static pthread_mutex_t g_pick_lock = PTHREAD_MUTEX_INITIALIZER;
 static char g_pick_game[1024], g_pick_mod[1024];
+static std::atomic<bool> g_no_dialog;  // the system couldn't show one (a Steam Deck in Game Mode)
+static bool picked(const char *const *files) {
+    g_no_dialog = !files;
+    if (!files) SDL_Log("[launcher] file dialog: %s", SDL_GetError());
+    return files && files[0];
+}
+static void no_dialog_note(void) {
+    if (!g_no_dialog) return;
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextColored(UI_RED_TEXT, "%s", T("This system couldn't open a file window. On a Steam Deck, do this in Desktop Mode or in Recomp Launcher.",
+                                            "O sistema não abriu a janela de arquivos. No Steam Deck, faça isso no modo Desktop ou no Recomp Launcher."));
+    ImGui::PopTextWrapPos();
+}
 static void SDLCALL picked_game(void *, const char *const *files, int) {
-    if (!files || !files[0]) return;
+    if (!picked(files)) return;
     pthread_mutex_lock(&g_pick_lock);
     snprintf(g_pick_game, sizeof g_pick_game, "%s", files[0]);
     pthread_mutex_unlock(&g_pick_lock);
 }
 static void SDLCALL picked_mod(void *, const char *const *files, int) {
-    if (!files || !files[0]) return;
+    if (!picked(files)) return;
     pthread_mutex_lock(&g_pick_lock);
     snprintf(g_pick_mod, sizeof g_pick_mod, "%s", files[0]);
     pthread_mutex_unlock(&g_pick_lock);
@@ -193,6 +208,7 @@ static void game_files_section(SDL_Window *win) {
         const char *title = game_title("extracted/exefs");
         ImGui::TextColored(k_green, g_pt ? "%s - pronto para jogar" : "%s - ready to play", title ? title : "Pokémon");
         if (ui_button(T("Change folder...", "Trocar pasta..."))) SDL_ShowOpenFolderDialog(picked_game, NULL, win, NULL, false);
+        no_dialog_note();
         return;
     }
     if (st >= SETUP_FAIL_NOT_FOUND) {
@@ -223,6 +239,7 @@ static void game_files_section(SDL_Window *win) {
     }
     if (ui_button(T("Select game folder...", "Selecionar pasta do jogo..."), -1))
         SDL_ShowOpenFolderDialog(picked_game, NULL, win, NULL, false);
+    no_dialog_note();
 }
 
 // ------------------------------------------------------------------ the Mods tab
@@ -397,13 +414,15 @@ static void mods_section(SDL_Window *win, int inst) {
     ImGui::SameLine();
     if (ui_button(T("Open the mods folder", "Abrir a pasta de mods"))) {
         char url[1200];
-        snprintf(url, sizeof url, "file:///%s", mods_dir_abs());
+        const char *dir = mods_dir_abs();
+        snprintf(url, sizeof url, "file://%s%s", dir[0] == '/' ? "" : "/", dir);
         for (char *c = url; *c; c++) if (*c == '\\') *c = '/';
         SDL_OpenURL(url);
     }
     if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", T("A mod copied there by hand (its folder, with a romfs inside) shows up here when you come back.",
                                   "Um mod copiado para lá à mão (a pasta dele, com uma romfs dentro) aparece aqui quando você voltar."));
+    no_dialog_note();
     if (inst == MOD_INSTALL_FAIL_UNPACK || inst == MOD_INSTALL_FAIL_NOT_MOD)
         ImGui::TextColored(k_red, "%s", inst == MOD_INSTALL_FAIL_UNPACK ? T("Couldn't unpack that file.", "Não foi possível abrir esse arquivo.")
                                                                         : T("No mod for this game in that file (no romfs folder).",
@@ -442,7 +461,7 @@ static void window_as_game(SDL_Window *win) {
     SDL_SetWindowResizable(win, true);
     SDL_SetWindowSize(win, g_game_w, g_game_h);
     SDL_SetWindowPosition(win, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    if (g_settings.fullscreen && !getenv("LARECOMP_WINDOW") && !getenv("LARECOMP_HIDDEN")) SDL_SetWindowFullscreen(win, true);
+    if (settings_start_fullscreen() && !getenv("LARECOMP_WINDOW") && !getenv("LARECOMP_HIDDEN")) SDL_SetWindowFullscreen(win, true);
     // black at the new size until the game draws (else the launcher's last image stayed in a corner while it loads);
     // vk_frame_begin makes the swapchain again for the new size
     SDL_SyncWindow(win);

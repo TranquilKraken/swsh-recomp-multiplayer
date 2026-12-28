@@ -1,5 +1,6 @@
 // LAS Recomp entry: load modules, set up the kernel, run nn::init::Start on the main thread.
 #include <SDL3/SDL.h>
+#include <signal.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
@@ -172,6 +173,47 @@ static void boot(const char *root) {
     kernel_run_main(t, t->handle, 0, init_fn, fini_fn);  // nn::init::Start(thread_handle, args_region, init, fini)
 }
 
+// ------------------------------------------------------------------ --prepare
+// The start screen's setup without a window, for Recomp Launcher ("prepare" in recomplauncher.json): it runs this before
+// the first start and after every update, and shows the lines on stdout ("progress <0..1> <text>", "wrong-input game
+// <why>"; the last line of a run that fails is the reason). The log goes to stderr / lasrecomp.log.
+static volatile sig_atomic_t g_stop;
+static void stop_prepare(int sig) { (void)sig; g_stop = 1; }
+
+static int prepare(const char *game) {
+    signal(SIGINT, stop_prepare);
+    signal(SIGTERM, stop_prepare);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    bool other = game && setup_is_other_game(game);
+    if (setup_ready() && !other) { puts("progress 1 Already built"); return 0; }
+    if (setup_needs_build() && !other) setup_start(NULL);  // (an update: the game files are there, only their code is rebuilt)
+    else if (game) setup_start(game);
+    else { puts("--prepare needs --game=<folder with exefs and romfs>"); return 2; }
+    static const char *const step[] = {
+        [SETUP_LOOKING] = "Looking for the game files", [SETUP_COPYING] = "Copying the game files",
+        [SETUP_IMAGE] = "Building the game data image", [SETUP_READING] = "Reading the game code",
+        [SETUP_COMPILING] = "Recompiling the game code", [SETUP_FINISHING] = "Finishing"};
+    int last_state = 0, last_permille = -1;
+    uint64_t last_line = 0;
+    while (setup_running()) {
+        if (g_stop) exit(130);  // (atexit ends the compilers: runtime/gamebuild.c)
+        int st = setup_state(), permille = (int)(setup_progress() * 1000);
+        uint64_t now = plat_now_ns();
+        // (at least a line a minute: a long compile must not look like a hang)
+        if (st >= SETUP_LOOKING && st <= SETUP_FINISHING &&
+            (st != last_state || permille != last_permille || now - last_line > 60000000000ull)) {
+            printf("progress %.3f %s\n", permille / 1000.0, step[st]);
+            last_state = st, last_permille = permille, last_line = now;
+        }
+        plat_sleep_until_ns(now + 200000000ull);
+    }
+    int st = setup_state();
+    if (st == SETUP_DONE) { puts("progress 1 Ready"); return 0; }
+    bool wrong = st == SETUP_FAIL_NOT_FOUND || st == SETUP_FAIL_PACKAGE || st == SETUP_FAIL_VERSION || st == SETUP_FAIL_IMAGE;
+    printf("%s%s\n", wrong ? "wrong-input game " : "", setup_failure(st));
+    return 1;
+}
+
 int main(int argc, char **argv) {
     plat_init();
 #ifdef _WIN32
@@ -181,13 +223,20 @@ int main(int argc, char **argv) {
 #endif
     const char *root = "extracted";  // (in the data root)
     bool skip_launcher = getenv("LARECOMP_NO_LAUNCHER") || getenv("LARECOMP_INPUT");  // tests boot straight in
-    static char arg_root[1024];
+    bool play = false, prepare_only = false;
+    const char *game = NULL;
+    static char arg_root[1024], arg_game[1024];
     for (int i = 1; i < argc; i++) {
-        if (!strcmp(argv[i], "--play")) skip_launcher = true;
+        if (!strcmp(argv[i], "--play")) play = true;
+        else if (!strcmp(argv[i], "--prepare")) prepare_only = true;
+        else if (!strncmp(argv[i], "--game=", 7)) game = realpath(argv[i] + 7, arg_game) ? arg_game : argv[i] + 7;
         else if (argv[i][0] != '-' && !realpath(argv[i], arg_root)) root = argv[i];  // (relative to where we started)
         else if (argv[i][0] != '-') root = arg_root;
     }
     rt_paths_init();  // the data root becomes the working directory (runtime/paths.h)
+    if (prepare_only) return prepare(game);
+    // (nothing to play yet, or its code is another version's: the start screen says so and sets it up)
+    if (play && (strcmp(root, "extracted") || setup_ready())) skip_launcher = true;
     included_mods_game(root);
     for (bool title = !skip_launcher;;) {
         if (title) {  // start screen: resolution, fullscreen, anti-aliasing, translation, keys (runtime/ui/launcher_lg.mm)

@@ -18,6 +18,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "../paths.h"
 #include "../platform.h"
 
 #ifndef MAP_FIXED_NOREPLACE
@@ -85,15 +86,24 @@ void plat_thread_idle(void) { setpriority(PRIO_PROCESS, (id_t)gettid(), 19); }
 // start screen re-executing itself for the game) append to the same log.
 static char g_log_path[1024];
 
+static char **self_argv(void);
+static bool preparing(void) {  // --prepare (runtime/main.c): Recomp Launcher reads the progress from stdout
+    for (char **a = self_argv(); a && *a; a++)
+        if (!strcmp(*a, "--prepare")) return true;
+    return false;
+}
+
 static void log_to_file_without_terminal(void) {
     if (isatty(STDERR_FILENO)) return;
     char dir[900];
     const char *env = getenv("LARECOMP_DATA_ROOT"), *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
+    const char *launcher = getenv("RECOMPLAUNCHER_DATA");
     struct stat st;
     if (env && *env) snprintf(dir, sizeof dir, "%s", env);
+    else if (launcher && *launcher == '/') snprintf(dir, sizeof dir, "%s", launcher);
     else if (stat("extracted", &st) == 0 && S_ISDIR(st.st_mode)) return;  // dev mode: wherever stderr goes already
-    else if (xdg && *xdg == '/') snprintf(dir, sizeof dir, "%s/lasrecomp", xdg);
-    else snprintf(dir, sizeof dir, "%s/.local/share/lasrecomp", home && *home ? home : "/tmp");
+    else if (xdg && *xdg == '/') snprintf(dir, sizeof dir, "%s/" RT_LINUX_DATA, xdg);
+    else snprintf(dir, sizeof dir, "%s/.local/share/" RT_LINUX_DATA, home && *home ? home : "/tmp");
     for (char *c = dir + 1; *c; c++)
         if (*c == '/') { *c = 0; mkdir(dir, 0755); *c = '/'; }
     mkdir(dir, 0755);
@@ -106,7 +116,7 @@ static void log_to_file_without_terminal(void) {
         rename(g_log_path, prev);
     }
     if (!freopen(g_log_path, append ? "a" : "w", stderr)) { g_log_path[0] = 0; return; }
-    dup2(STDERR_FILENO, STDOUT_FILENO);
+    if (!preparing()) dup2(STDERR_FILENO, STDOUT_FILENO);
     setenv("LASRECOMP_LOG_APPEND", "1", 1);
 }
 
@@ -116,8 +126,9 @@ static void log_to_file_without_terminal(void) {
 static void require_cpu(void) {
     __builtin_cpu_init();
     if (__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("bmi2")) return;
-    fprintf(stderr, "FATAL: " RT_APP_NAME " needs a CPU with AVX2 (Intel Haswell / 2013 or newer, AMD Excavator / Zen or "
-                    "newer).\n");
+    static const char why[] = RT_APP_NAME " needs a CPU with AVX2 (Intel Haswell / 2013 or newer, AMD Excavator / Zen or newer).";
+    fprintf(stderr, "FATAL: %s\n", why);
+    if (preparing()) puts(why);
     exit(1);
 }
 #else

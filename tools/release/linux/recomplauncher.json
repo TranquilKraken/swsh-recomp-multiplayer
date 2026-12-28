@@ -1,0 +1,212 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "SwSh Recomp Multiplayer",
+  "repo": "TranquilKraken/swsh-recomp-multiplayer",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your extracted Pokémon Sword or Shield 1.3.2 (the folder with exefs and romfs)",
+      "role": "game",
+      "help": "Extract your own copy first, with the 1.3.2 update applied. Packed files (.xci, .nsp) can't be opened. Shield is not tested.",
+      "formats": [
+        {
+          "type": "folder"
+        }
+      ],
+      "check": {
+        "ids": [
+          "0100ABF008968000",
+          "01008DB008C2C000"
+        ]
+      }
+    }
+  ],
+  "prepare": {
+    "program": [
+      "SwShRecomp-linux-x86_64.AppImage"
+    ],
+    "args": [
+      "--prepare",
+      "--game={input:game}"
+    ],
+    "label": "Recompiling the game for this PC (can take hours on a Steam Deck: keep it plugged in)",
+    "done": [
+      "{data}/extracted/romfs.bin",
+      "{data}/extracted/lasgame.so",
+      "{data}/extracted/lasgame.so.id"
+    ],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": [
+      "SwShRecomp-linux-x86_64.AppImage"
+    ],
+    "args": [
+      "--play"
+    ],
+    "opens": "game"
+  },
+  "saves": [
+    "{data}/save-sword",
+    "{data}/save-shield"
+  ],
+  "config": [
+    {
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/larecomp.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "fps",
+      "label": "Frame rate",
+      "help": "30 is the game's own. 60 is experimental and asks much more of the PC.",
+      "choices": [
+        {
+          "label": "30 fps",
+          "set": {
+            "fps": "30"
+          }
+        },
+        {
+          "label": "60 fps",
+          "set": {
+            "fps": "60"
+          }
+        }
+      ],
+      "defaults": {
+        "fps": "30"
+      }
+    },
+    {
+      "id": "resolution",
+      "label": "Resolution",
+      "help": "What the game is drawn at.",
+      "choices": [
+        {
+          "label": "Match the window",
+          "set": {
+            "render_height": "0"
+          }
+        },
+        {
+          "label": "720p",
+          "set": {
+            "render_height": "720"
+          }
+        },
+        {
+          "label": "1080p",
+          "set": {
+            "render_height": "1080"
+          }
+        },
+        {
+          "label": "1440p",
+          "set": {
+            "render_height": "1440"
+          }
+        },
+        {
+          "label": "2160p",
+          "set": {
+            "render_height": "2160"
+          }
+        }
+      ],
+      "defaults": {
+        "render_height": "0"
+      }
+    },
+    {
+      "id": "aa",
+      "label": "Anti-aliasing",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "aa": "off"
+          }
+        },
+        {
+          "label": "SMAA",
+          "set": {
+            "aa": "smaa"
+          }
+        },
+        {
+          "label": "TAA",
+          "set": {
+            "aa": "taa"
+          }
+        }
+      ],
+      "defaults": {
+        "aa": "smaa"
+      }
+    }
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{data}/extracted"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "mods": [
+      {
+        "path": "{data}/mods"
+      }
+    ],
+    "data": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "cache": [
+      {
+        "path": "{data}/cache"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "mods",
+      "label": "Open Mods Folder",
+      "open": "mods"
+    },
+    {
+      "id": "data",
+      "label": "Open Data Folder",
+      "help": "Saves, settings and the log (lasrecomp.log).",
+      "open": "data"
+    }
+  ],
+  "system": {
+    "linux": {
+      "glibc": "2.35",
+      "graphics": {
+        "vulkan": "1.3"
+      }
+    },
+    "minimum": {
+      "cpu": "AVX2, FMA and BMI2 (Intel Haswell / 2013, AMD Zen or newer)",
+      "cpu_features": [
+        "avx2"
+      ],
+      "ram": "8 GB (about 5 GB used while playing)",
+      "storage": "18 GB"
+    },
+    "notes": "The first start prepares the game's shaders in the background: it runs slower until that's done."
+  }
+}

@@ -194,6 +194,38 @@ void settings_apply_levels(void) {
     if (g_settings.fps != 30 && g_settings.fps != 60) g_settings.fps = 60;  // (Sword: 30 or 60; Let's Go's 120 isn't here)
 }
 
+#ifdef __linux__
+static bool on_steam_deck(void) {
+    const char *e = getenv("SteamDeck");  // (set by Steam in both of the Deck's modes)
+    if (e) return !strcmp(e, "1");
+    char model[32] = "";
+    FILE *f = fopen("/sys/devices/virtual/dmi/id/product_name", "r");
+    if (!f) return false;
+    if (!fgets(model, sizeof model, f)) model[0] = 0;
+    fclose(f);
+    return !strncmp(model, "Jupiter", 7) || !strncmp(model, "Galileo", 7);  // (LCD, OLED)
+}
+#endif
+
+// What suits the machine, for whatever larecomp.ini doesn't say: all of it until the first save, which writes every
+// setting (Recomp Launcher can make the file earlier, with only what was chosen there).
+static void machine_defaults(void) {
+#ifdef __linux__
+    const char *pad = getenv("RECOMPLAUNCHER_PAD");  // (the controller Recomp Launcher sees)
+    if (pad && !strcmp(pad, "xbox")) bind_set_layout(BIND_LAYOUT_XBOX);
+    if (!on_steam_deck()) return;
+    LOG("[settings] a Steam Deck: starting from its defaults\n");
+    g_settings.fullscreen = true;
+    bind_set_layout(BIND_LAYOUT_XBOX);  // (its A is the bottom button)
+    g_settings.shadow_res = 1;          // (the game's own; 2x is for desktop cards)
+#endif
+}
+
+bool settings_start_fullscreen(void) {
+    const char *mode = getenv("RECOMPLAUNCHER_MODE");
+    return g_settings.fullscreen || (mode && !strcmp(mode, "bigpicture"));
+}
+
 // One larecomp.ini line applied now, then the settings that follow from it (LARECOMP_SET_AT: runtime/nvn/vulkan/device.c)
 void settings_set_line(const char *line) {
     parse_line(line);
@@ -205,6 +237,7 @@ void settings_load(void) {
     if (loaded) return;
     loaded = true;
     FILE *f = fopen(SETTINGS_FILE, "r");
+    machine_defaults();
     if (!f) { settings_apply_levels(); return; }
     char line[1200];  // (the mods list can be long)
     while (fgets(line, sizeof line, f)) {

@@ -199,6 +199,41 @@ static void find_game(const char *dir, int depth, Found *f) {
     }
 }
 
+static bool same_main(const char *a, const char *b) {  // (NSO header: the 32-byte module id)
+    uint8_t id[2][0x20] = {{0}};
+    const char *dir[2] = {a, b};
+    for (int i = 0; i < 2; i++) {
+        char p[1100];
+        snprintf(p, sizeof p, "%s/main", dir[i]);
+        FILE *f = fopen(p, "rb");
+        if (!f) return false;
+        bool ok = !fseek(f, 0x40, SEEK_SET) && fread(id[i], 1, sizeof id[i], f) == sizeof id[i];
+        fclose(f);
+        if (!ok) return false;
+    }
+    return !memcmp(id[0], id[1], sizeof id[0]);
+}
+
+bool setup_is_other_game(const char *folder) {
+    Found f = {0};
+    find_game(folder, 0, &f);
+    return f.exefs[0] && (program_id(f.exefs) != program_id(ROOT "/exefs") || !same_main(f.exefs, ROOT "/exefs"));
+}
+
+const char *setup_failure(int state) {
+    switch (state) {
+    case SETUP_FAIL_NOT_FOUND: return "No game files found in that folder. Choose the folder that holds exefs and romfs.";
+    case SETUP_FAIL_PACKAGE: return "Those are packed game files (.xci / .nsp). Extract them first (exefs and romfs).";
+    case SETUP_FAIL_VERSION: return "That's not Pokémon Sword or Shield. Pick the folder of your own extracted game (with the 1.3.2 update).";
+    case SETUP_FAIL_COPY: return "The game files couldn't be copied. Check there are about 18 GB free and try again.";
+    case SETUP_FAIL_BUILD: return "The game code didn't build. Check there are about 2 GB free and try again; details in lasrecomp.log.";
+    case SETUP_FAIL_TOOLS: return "The game code builder is missing from this copy. Install the release again.";
+    case SETUP_FAIL_IMAGE: return "The game data is incomplete or unreadable. Pick the folder of the whole game with the 1.3.2 update, "
+                                  "not a mod's or the update's alone.";
+    }
+    return "The setup failed; details in lasrecomp.log.";
+}
+
 // progress: copying + the image are the first 15%, the game code the rest
 static float g_phase0, g_phase1;
 static void copy_progress(uint64_t done, uint64_t total) {

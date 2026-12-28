@@ -8,7 +8,8 @@
 //      extracted`, the test scripts) - used as is
 //   3. macOS: ~/Library/Application Support/com.peiikai.lasrecomp (the .app bundle itself is never written to)
 //      Windows: the folder of the .exe (portable, no installer); refuses to start, with a message, if not writable
-//      Linux: $XDG_DATA_HOME/lasrecomp (~/.local/share/lasrecomp)
+//      Linux: the folder Recomp Launcher keeps for the game ($RECOMPLAUNCHER_DATA, before rule 2), else
+//      $XDG_DATA_HOME/swsh-recomp-multiplayer (~/.local/share/swsh-recomp-multiplayer)
 //
 // Resources: files that ship with the app (helper programs, the window icon) - next to the executable (the
 // Windows folder, the .app's Contents/MacOS), in the .app's Contents/Resources, or in the source tree.
@@ -20,9 +21,10 @@
 extern "C" {
 #endif
 
-#define RT_BUNDLE_ID "com.peiikai.lasrecomp"  // (data folder on macOS / Linux: kept)
+#define RT_BUNDLE_ID "com.peiikai.lasrecomp"  // (data folder on macOS: kept)
+#define RT_LINUX_DATA "swsh-recomp-multiplayer"  // (data folder on Linux: not LAS Recomp's, whose game files are another game's)
 #define RT_APP_NAME "SwSh Recomp"             // window title, messages, the launcher
-#define RT_APP_VERSION "0.5.1"                // the release (Makefile `dist` names the zip after it)
+#define RT_APP_VERSION "0.6.0"                // the release (Makefile `dist` names the zip after it)
 
 void rt_paths_init(void);         // first thing in main(), after plat_init
 const char *rt_data_root(void);   // absolute

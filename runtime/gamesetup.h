@@ -47,9 +47,13 @@ enum { GAME_BUILD_OTHER, GAME_BUILD_EEVEE_100, GAME_BUILD_PIKACHU_100 };
 int game_build(const char *exefs);
 // Its version ("1.0.0", "1.0.2"...: the builds known by their build id; "1.0.0" otherwise), told to the game (am).
 const char *game_version(const char *exefs);
+// The game in that folder is another one (or another version) than the one set up. false when the folder holds none: the
+// files set up are a copy, so the original may be gone.
+bool setup_is_other_game(const char *folder);
 // Starts a setup from the picked folder (NULL: only rebuild the game code from files set up already).
 void setup_start(const char *folder);
 int setup_state(void);         // SETUP_*
+const char *setup_failure(int state);  // a SETUP_FAIL_* in words, with what to do about it (English: --prepare's output)
 float setup_progress(void);    // 0..1 while running
 bool setup_running(void);
 

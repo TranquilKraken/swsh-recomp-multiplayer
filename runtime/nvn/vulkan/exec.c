@@ -1302,6 +1302,9 @@ const char *renderer_stats(void) {
             if (!g_waitprof[i].n) continue;
             uint64_t off = 0;
             const char *mod = plat_symbol((uint64_t)(uintptr_t)g_waitprof[i].ra, &off);
+#ifdef __linux__
+#define __ImageBase __ehdr_start  // (the same thing in an ELF file)
+#endif
             extern char __ImageBase;  // (the exe: an offset from its base, for addr2line -e lasrecomp.exe 0x140000000+off)
             if (!mod) mod = "exe", off = (uint64_t)((char *)g_waitprof[i].ra - &__ImageBase);
             n += snprintf(stats_text + n, sizeof stats_text - n, " %s+%llx %.0fms/%llu", mod, (unsigned long long)off,

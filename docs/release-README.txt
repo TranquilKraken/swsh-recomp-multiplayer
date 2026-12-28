@@ -18,7 +18,7 @@ game with the 1.3.2 update applied. Packed files (.xci, .nsp, .nsz, .nca) must b
 
 Requirements
 ------------
-- Windows 10 or 11, 64-bit
+- Windows 10 or 11, 64-bit; or, for the AppImage, Linux with glibc 2.35 or newer (Steam Deck: SteamOS 3.5 or newer)
 - A CPU with AVX2, FMA and BMI2 (Intel Haswell / 2013 or newer, AMD Excavator / Zen or newer); checked at startup
 - A GPU whose driver supports Vulkan 1.3; see vulkan.gpuinfo.org for yours
 - RAM: about 5 GB while playing
@@ -37,6 +37,11 @@ How to play
 
 On the first start the game's shaders are prepared for your graphics card in the background (about 6 minutes; the
 game runs slower meanwhile). After that, new places hitch much less. They are kept on disk (cache\, about 3 GB).
+
+Steam Deck and Linux (the AppImage; not tried on a real Steam Deck yet): install it with Recomp Launcher, or make it
+executable and open it in Desktop Mode. Steps 3 to 5 are the same, and recompiling can take hours on a Steam Deck: keep it
+plugged in. Its files are in Recomp Launcher's folder for the game (recompdata), or in
+~/.local/share/swsh-recomp-multiplayer.
 
 Options (start screen, and F12 in the game): resolution, fullscreen, 30 / 60 fps, anti-aliasing (SMAA, TAA, NVIDIA
 DLAA), ambient occlusion, shadow resolution, brightness, contrast, saturation, volume, the controller layout (Nintendo /
@@ -96,5 +101,5 @@ switchbrew's documentation (https://switchbrew.org) and PKHeX's description of t
 (https://github.com/kwsch/PKHeX).
 Bundled: SDL3 (zlib), FFmpeg (LGPL 2.1, built with only the decoders the game needs; source: https://ffmpeg.org),
 shaderc (Apache 2.0), libiconv (LGPL), Zig (MIT), Python (PSF
-License, in lasgen and modbuilder), the Baloo 2 font (SIL OFL 1.1, Baloo2-OFL.txt), and the
+License, in lasgen and modbuilder), the DejaVu fonts (AppImage only), the Baloo 2 font (SIL OFL 1.1, Baloo2-OFL.txt), and the
 GCC / MinGW-w64 runtime libraries (GPL with the runtime library exception).

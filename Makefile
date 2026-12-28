@@ -1,11 +1,13 @@
 # SwSh Recomp build (from Let's Go Recomp's, itself from LAS Recomp's).
 # Windows (the supported platform): MSYS2 UCRT64 shell or Git Bash with MSYS2 on PATH, clang + Vulkan renderer
-# (docs/COMPILAR-WINDOWS.md). The Linux branch is LAS Recomp's, kept but untested here.
+# (docs/COMPILAR-WINDOWS.md). Linux: the same renderer, released as an AppImage for the Steam Deck (docs/STEAM-DECK.md).
 #   make gen           translate your own game files (extracted/exefs) into generated/
 #   make -j20          build/lasrecomp.exe (runtime) and build/lasgame.dll (the game code)
 #   make jogo          a copy to play while build/ is rebuilt (build/jogo/)
 #   make dist          the release zip (build/dist/SwShRecomp-<version>-windows.zip): needs make deps-windows,
 #                      make gen-helper and tools/fetch_zig.sh first
+#   make appimage      the same for Linux (build/dist/SwShRecomp-<version>-linux-x86_64.AppImage): needs make deps-linux,
+#                      gen-helper, mod-helper and tools/fetch_zig.sh first
 UNAME := $(shell uname -s)
 comma := ,
 ifneq ($(filter MINGW% MSYS% CYGWIN% Windows_NT,$(UNAME) $(OS)),)
@@ -34,8 +36,10 @@ B         ?= build
 DEPS      ?=
 # EXE_NAME: the exe's name (the release's: SwShRecomp); the game code library imports from the exe by it
 EXE_NAME  ?= lasrecomp
-CC       := clang $(CROSS)
-CXX      := clang++ $(CROSS)
+# (Linux: tools/fetch_clang_linux.sh's, if it was fetched)
+LLVM     := $(if $(filter linux,$(PLATFORM)),$(if $(wildcard build/llvm/bin/clang),build/llvm/bin/))
+CC       := $(LLVM)clang $(CROSS)
+CXX      := $(LLVM)clang++ $(CROSS)
 IMGUI    := third_party/imgui
 GENFLAGS := -O1 -fno-strict-aliasing -Wno-return-type -Wno-unused-label -fvisibility=hidden -Iruntime
 
@@ -53,17 +57,22 @@ IMGUI_OBJ := $(B)/imgui/imgui.o $(B)/imgui/imgui_draw.o $(B)/imgui/imgui_tables.
              $(B)/imgui/imgui_impl_sdl3.o
 
 ifeq ($(PLATFORM),linux)
-EXE      := $(B)/lasrecomp
+EXE      := $(B)/$(EXE_NAME)
 DEPINC   := $(if $(DEPS),-I$(DEPS)/include)
 ifeq ($(ARCH),x86_64)
 GENARCH  ?= -march=x86-64-v3  # as on Windows: AVX2 + FMA for the lifted FP/SIMD code (checked at startup)
 endif
 GENFLAGS += $(GENARCH) -fPIC
 OSFLAGS  := -Wno-format  # (%llx for uint64_t, which is unsigned long here: the same size)
-SHADERC  ?= -lshaderc  # (Debian / Ubuntu's libshaderc.so; a shaderc built from source: -lshaderc_shared)
+# shaderc: make deps-linux's (static), else Debian / Ubuntu's libshaderc.so
+SHADERC  ?= $(if $(wildcard $(DEPS)/lib/libshaderc_combined.a),-lshaderc_combined,-lshaderc)
+# where the libraries of DEPS are looked for: the AppImage's usr/lib (RELEASE=1), else where they were built. An RPATH, not
+# a RUNPATH: it comes before LD_LIBRARY_PATH, in which Steam puts libraries of its own
+RPATH    := $(if $(RELEASE),$$ORIGIN/../lib,$(if $(DEPS),$(abspath $(DEPS))/lib))
 # -rdynamic: crash backtraces name host functions (runtime/platform/linux.c)
 LDFLAGS  := -fuse-ld=lld -rdynamic $(if $(DEPS),-L$(DEPS)/lib) -lSDL3 -lavformat -lavcodec -lavutil -lswscale \
-            -lvulkan $(SHADERC) -lzstd -lpthread -ldl -lm
+            -lvulkan $(SHADERC) -Wl,-Bstatic -lzstd -Wl,-Bdynamic -lpthread -ldl -lm \
+            $(if $(RPATH),-Wl$(comma)--disable-new-dtags '-Wl$(comma)-rpath$(comma)$(RPATH)')
 BACKEND_SRC := $(wildcard runtime/nvn/vulkan/*.c) $(wildcard runtime/nvn/vulkan/*.cpp)
 BACKEND_OBJ := $(patsubst runtime/%.cpp,$(B)/rt/%.o,$(patsubst runtime/%.c,$(B)/rt/%.o,$(BACKEND_SRC)))
 IMGUI_OBJ += $(B)/imgui/imgui_impl_vulkan.o
@@ -234,6 +243,7 @@ dist:
 	cp LICENSE "$(DIST)/LICENSE.txt"
 	cp LICENSE-LASRecomp "$(DIST)/LICENSE-LASRecomp.txt"
 	cp docs/release-README.txt "$(DIST)/README.txt"
+	cp tools/release/windows/recomplauncher.json "$(DIST)/"  # (what Recomp Launcher reads)
 	# NVIDIA's DLSS model (DLAA: runtime/nvn/vulkan/dlss.c), redistributed as NVIDIA's DLSS SDK allows; not in git
 	# (58 MB): put nvngx_dlss.dll in build/dlss/ before `make dist`, or the release goes without it (TAA instead)
 	if [ -f build/dlss/nvngx_dlss.dll ]; then cp build/dlss/nvngx_dlss.dll "$(DIST)/"; else echo "(no build/dlss/nvngx_dlss.dll: DLAA left out)"; fi
@@ -243,13 +253,27 @@ dist:
 	cd build/dist && zip -qr "SwShRecomp-$(VERSION)-windows.zip" SwShRecomp
 	@echo "build/dist/SwShRecomp-$(VERSION)-windows.zip"
 
+# Linux release (the Steam Deck): build/dist/SwShRecomp-<version>-linux-x86_64.AppImage, the same contents as the zip
+# (tools/make_appimage.sh). Built on Ubuntu 22.04 (.github/workflows/linux.yml) it runs on glibc 2.35 and newer.
+LINUX_B  := build/linux-release
+deps-linux:
+	tools/build_deps_linux.sh
+appimage:
+	@[ -f build/deps-linux/lib/libshaderc_combined.a ] || { echo "make deps-linux first (SDL 3, LGPL FFmpeg, shaderc)"; exit 1; }
+	@[ -x build/helper/lasgen/lasgen ] || { echo "make gen-helper first (the game code generator)"; exit 1; }
+	@[ -x build/helper/modbuilder/modbuilder ] || { echo "make mod-helper first (the maker of the included mods)"; exit 1; }
+	@[ -x build/zig/zig ] || { echo "tools/fetch_zig.sh first (the compiler)"; exit 1; }
+	$(MAKE) B=$(LINUX_B) DEPS=$(CURDIR)/build/deps-linux RELEASE=1 EXE_NAME=SwShRecomp $(LINUX_B)/SwShRecomp
+	! nm $(LINUX_B)/SwShRecomp | grep ' f_70' >/dev/null  # (no game code inside)
+	tools/make_appimage.sh $(LINUX_B)/SwShRecomp $(VERSION)
+
 # The game code generator as a standalone helper, so players need no Python (tools/lasgen.spec): build/helper/lasgen/,
 # shipped as lasgen/ next to the exe. The start screen's setup runs it on the player's own game files.
 gen-helper:
 	USERPROFILE="$$(cygpath -w ~ 2>/dev/null || echo $$HOME)" \
 	$(PY) -m PyInstaller --noconfirm --clean --log-level WARN --distpath build/helper --workpath build/pyinstaller \
 	    tools/lasgen.spec
-	$(PY) tools/pe_no_cfg.py build/helper/lasgen/lasgen.exe
+	$(if $(filter windows,$(PLATFORM)),$(PY) tools/pe_no_cfg.py build/helper/lasgen/lasgen.exe)
 	@du -sh build/helper/lasgen
 
 # The maker of the mods that come with the port, the same way (tools/modbuilder.spec): build/helper/modbuilder/, shipped
@@ -264,4 +288,4 @@ mod-helper:
 jogo:
 	tools/publicar_jogo.sh
 
-.PHONY: all gen gen-objs runtime-objs dist deps-windows gen-helper mod-helper jogo
+.PHONY: all gen gen-objs runtime-objs dist deps-windows deps-linux appimage gen-helper mod-helper jogo
