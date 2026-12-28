@@ -1,5 +1,12 @@
 # Changelog
 
+## Not released yet
+
+### For testers and developers
+- The last lines of `lasrecomp.log` could be missing after a normal quit. The renderer's exit handler ended the process
+  before the log's own had written what was queued (`quick_exit_handler`, `runtime/nvn/vulkan/device.c`). Crash reports were
+  never affected. It also made the Steam Deck build's test fail now and then.
+
 ## 0.6.0 (2026-12-28)
 
 For Windows and Linux: from here on both have the same version number.

@@ -45,6 +45,7 @@ export DISPLAY=:$(cat "$WORK/display")
 check "Play starts it and it ends by itself" 0 '' env SteamDeck=1 timeout 60 "$RUN" --play
 has "its code ran (vector arithmetic, a system call)" '^\[guest\] OKB'
 has "a Steam Deck's defaults" 'controller layout: Xbox'
+has "the log is written to its last line" '^ExitProcess'
 check "another copy replaces it" 0 '^progress 1 Ready' "$RUN" --prepare "--game=$WORK/shield"
 rm -rf "$RECOMPLAUNCHER_DATA/extracted"
 check "Play with nothing set up opens the start screen" 0 '' \

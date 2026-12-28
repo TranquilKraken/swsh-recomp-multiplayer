@@ -850,6 +850,7 @@ static void quick_exit_handler(void) {
         vk_parts_cache_save();
     }
     if (trace) LOG("[vk] exit: terminating\n");
+    rt_log_flush();  // (exit handlers run last to first: this one ends the process before the log's own gets its turn)
     fflush(stdout);
     fflush(stderr);
 #if defined(_WIN32) || defined(__linux__)
