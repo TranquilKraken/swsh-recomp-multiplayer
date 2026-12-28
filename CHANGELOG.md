@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.6.1 (2026-12-28)
 
 ### Changed
 - Clearer steps for putting the Expansion Pass in place, for Windows and the Steam Deck, with the folders drawn and a way to
