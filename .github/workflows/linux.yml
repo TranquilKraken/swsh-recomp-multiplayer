@@ -11,6 +11,8 @@ permissions:
   contents: read
 jobs:
   appimage:
+    # (a release published with its AppImage already there keeps that one)
+    if: github.event_name != 'release' || !contains(join(github.event.release.assets.*.name), '.AppImage')
     runs-on: ubuntu-latest
     container: ubuntu:22.04
     timeout-minutes: 90

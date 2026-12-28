@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-28)
+
+For Linux only: the Windows program is still 0.5.1, and the two play together.
 
 ### New
 - **A native Linux build for the Steam Deck**, `SwShRecomp-<version>-linux-x86_64.AppImage`, made to be installed with Recomp
