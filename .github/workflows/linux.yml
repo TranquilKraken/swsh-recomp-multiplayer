@@ -46,7 +46,7 @@ jobs:
       - name: Test
         run: |
           tests/linux/appimage_test.sh build/dist/*.AppImage
-          PATH="$PWD/build/llvm/bin:$PATH" bash tests/runtime/vnet_test.sh
+          CPATH="$PWD/build/deps-linux/include" PATH="$PWD/build/llvm/bin:$PATH" bash tests/runtime/vnet_test.sh
       - uses: actions/upload-artifact@v4
         with:
           name: SwShRecomp-linux
