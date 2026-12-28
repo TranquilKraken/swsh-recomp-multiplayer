@@ -338,7 +338,11 @@ static void waitlist_remove(KThread *t) {
         if (*p == t) { *p = t->wnext; return; }
 }
 
-// Block until wait_kind is cleared by a waker, timeout, or cancel. Caller holds g_klock.
+// Block until wait_kind is cleared by a waker or a timeout. Caller holds g_klock.
+// A pending CancelSynchronization doesn't end these waits (mutex, condition variable, address arbiter). As on the
+// console, it stays pending until the thread's next WaitSynchronization. The SDK's WaitAny can leave one behind: a job
+// that finishes while the wait is being set up cancels it, and WaitAny returns without entering the kernel. The game's
+// next wait for a heap lock then got "cancelled", and the SDK aborted (svcBreak 0xec01; tests/runtime/cancel_wait_test.c).
 static uint32_t block_current(int64_t timeout_ns) {
     KThread *t = t_cur;
     struct timespec ts;
@@ -346,12 +350,6 @@ static uint32_t block_current(int64_t timeout_ns) {
     waitlist_add(t);
     while (t->wait_kind != WAIT_NONE) {
         if (g_rt_unwind) {  // reboot: give up the wait (the thread unwinds when its svc returns)
-            t->wait_kind = WAIT_NONE;
-            t->wait_result = R_CANCELLED;
-            break;
-        }
-        if (t->cancel) {
-            t->cancel = false;
             t->wait_kind = WAIT_NONE;
             t->wait_result = R_CANCELLED;
             break;

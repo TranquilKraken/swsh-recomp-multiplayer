@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 (not released yet)
+
+### Fixes
+- **The game could close by itself at any moment, most often while a menu was opening or changing.** Three reports on
+  0.5.1, all the same crash. Every earlier version has it too. It depends on timing, so it could take hours to show.
+
+### For testers and developers
+- The log of this crash ends with `svcBreak result 0xec01 = 2001-0118`. A `CancelSynchronization` that arrived while the
+  thread wasn't in `WaitSynchronization` ended whichever wait came next (`block_current`, `runtime/kernel.c`). On the
+  console it stays pending until the thread's next `WaitSynchronization`, and now it does here too. The SDK's `WaitAny`
+  leaves one behind when a job finishes while the wait is being set up. The game's main loop waits for its jobs that way
+  and then frees memory, and the wait for the heap's lock got "cancelled".
+- New test: `tests/runtime/cancel_wait_test.c`, run by `tests/runtime/vnet_test.sh`.
+
 ## 0.5.1 (2026-12-27)
 
 ### Fixes
