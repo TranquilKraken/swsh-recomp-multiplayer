@@ -164,7 +164,7 @@ this port has:
 ## Supported games
 
 - *Pokémon Sword* **1.3.2** (with the 1.3.2 update applied to the extracted files): the most tested
-- the Expansion Pass DLC data (optional; set up by hand for now, see [Known issues](#known-issues))
+- the Expansion Pass DLC data (optional; set up by hand for now, see [Expansion Pass](#expansion-pass-optional))
 - *Pokémon Shield*: recognized, **not tested** (no dump available here)
 - `.xci` / `.nsp` files must be extracted first
 
@@ -185,6 +185,37 @@ update, unzip a new release over it.
 **On the first start** the game's shaders are prepared for your GPU in the background (about 6 minutes on an 8-core
 CPU; the title screen runs slower meanwhile, and the game is playable). After that a first visit to a place mostly just
 links what was prepared; what isn't in the game files is still compiled when first seen, which can hitch for a moment.
+
+## Expansion Pass (optional)
+
+The game's setup doesn't include the DLC: you put its files in place by hand, once. Each DLC is a single small file,
+`keyfile.dat`. The new areas themselves are in the 1.3.2 update, so the game must be set up from 1.3.2.
+
+1. **Set up the game first**, so the `extracted` folder exists. Then close the game.
+2. **Extract each DLC's RomFS** with the tool you used for the game. You get one `keyfile.dat` for each DLC. Both have the
+   same name, so keep them apart. `.nsp` and `.nca` files have to be extracted first.
+3. **Open the game's data folder:**
+   - Recomp Launcher, on Windows or a Steam Deck: **Open Data Folder** on the game's page
+   - Windows, without it: the folder with `SwShRecomp.exe`
+   - Steam Deck or Linux, without it: `~/.local/share/swsh-recomp-multiplayer`
+4. **Make these folders inside `extracted`** and put each `keyfile.dat` in its own. Type the names exactly as shown, in
+   small letters:
+
+   ```
+   extracted
+   |-- exefs                    (already there)
+   |-- romfs.bin                (already there)
+   `-- aoc                      (make this folder)
+       |-- 0100abf008969001     (make this folder: The Isle of Armor)
+       |   `-- keyfile.dat
+       `-- 0100abf008969002     (make this folder: The Crown Tundra)
+           `-- keyfile.dat
+   ```
+5. **Start the game.** To check that it worked, look in `aoc`: there is now a `0100abf008969001.bin` and a
+   `0100abf008969002.bin` next to the two folders.
+
+With only one of the DLCs, make only its folder. If the DLC already works on another computer, copy its whole `aoc` folder
+into `extracted` instead. *Shield* uses `01008db008c2d001` and `01008db008c2d002` (not tested).
 
 ## Steam Deck
 
@@ -212,6 +243,7 @@ An update of this port may recompile the game again, from the files it kept.
   settings, where the game can also be closed.
 - Start with 30 fps. It draws at the screen's size; shadows start at the game's own resolution. All of it can be changed.
 - The start screen's folder and file windows may not open in Game Mode. Do that part in Desktop Mode.
+- The Expansion Pass goes in by hand, after the setup: see [Expansion Pass](#expansion-pass-optional).
 - Saves (`save-sword`, `save-shield`), settings and `lasrecomp.log` are in the game's `recompdata` folder in Recomp
   Launcher. If something goes wrong, open an issue with that log.
 
@@ -222,10 +254,7 @@ An update of this port may recompile the game again, from the files it kept.
 - At 60 fps the pauses between menu animations are shorter than at 30 fps. With Sword 1.0.0, 60 fps also runs menus,
   battle scenes, messages and story scenes too fast, and a battle may stop after a gym leader's Pokemon Dynamaxes (use
   30 fps there)
-- The Expansion Pass is not set up by the launcher yet: extract each DLC's RomFS (a `keyfile.dat`) with the tool you
-  used for the game and put it in `extracted/aoc/<data id>/` (`0100abf008969001` The Isle of Armor,
-  `0100abf008969002` The Crown Tundra); the game packs it at the next start. The DLC areas come with the 1.3.x
-  update, which the game must be set up from. `.nsp` / `.nca` packages are not opened
+- The Expansion Pass has to be put in place by hand: see [Expansion Pass](#expansion-pass-optional)
 - Memory use grows slowly over long sessions (being investigated)
 - Only tested on an NVIDIA GPU (RTX 3080): AMD (the Steam Deck's too), Intel and integrated GPUs are not tested yet; reports
   are welcome

@@ -2,6 +2,10 @@
 
 ## Not released yet
 
+### Changed
+- Clearer steps for putting the Expansion Pass in place, for Windows and the Steam Deck, with the folders drawn and a way to
+  check that it worked (`README.md` and the `README.txt` of each download).
+
 ### For testers and developers
 - The last lines of `lasrecomp.log` could be missing after a normal quit. The renderer's exit handler ended the process
   before the log's own had written what was queued (`quick_exit_handler`, `runtime/nvn/vulkan/device.c`). Crash reports were

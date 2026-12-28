@@ -66,10 +66,33 @@ Everything stays in this folder: settings (larecomp.ini), saves (save-sword\ or 
 
 Expansion Pass (optional)
 -------------------------
-Not set up by the launcher yet. Extract each DLC's RomFS (a keyfile.dat) with the tool you used for the game and put
-it in extracted\aoc\<data id>\ : 0100abf008969001 = The Isle of Armor, 0100abf008969002 = The Crown Tundra
-(extracted\aoc\0100abf008969001\keyfile.dat). The game packs it at the next start. The DLC areas themselves come
-with the 1.3.x update: set the game up from 1.3.2. Packages (.nsp, .nca) are not opened.
+The game's setup doesn't include the DLC: you put its files in place by hand, once. Each DLC is a single small file,
+keyfile.dat. The new areas themselves are in the 1.3.2 update, so the game must be set up from 1.3.2.
+
+1. Set up the game first, so the "extracted" folder exists. Then close the game.
+2. Extract each DLC's RomFS with the tool you used for the game. You get one keyfile.dat for each DLC. Both have the
+   same name, so keep them apart. .nsp and .nca files have to be extracted first.
+3. Open the game's data folder:
+   - Recomp Launcher, on Windows or a Steam Deck: "Open Data Folder" on the game's page
+   - Windows, without it: the folder with SwShRecomp.exe (this one)
+   - Steam Deck or Linux, without it: ~/.local/share/swsh-recomp-multiplayer
+4. Make these folders inside "extracted" and put each keyfile.dat in its own. Type the names exactly as shown, in
+   small letters:
+
+     extracted
+     |-- exefs                    (already there)
+     |-- romfs.bin                (already there)
+     `-- aoc                      (make this folder)
+         |-- 0100abf008969001     (make this folder: The Isle of Armor)
+         |   `-- keyfile.dat
+         `-- 0100abf008969002     (make this folder: The Crown Tundra)
+             `-- keyfile.dat
+
+5. Start the game. To check that it worked, look in "aoc": there is now a 0100abf008969001.bin and a
+   0100abf008969002.bin next to the two folders.
+
+With only one of the DLCs, make only its folder. If the DLC already works on another computer, copy its whole "aoc"
+folder into "extracted" instead. Shield uses 01008db008c2d001 and 01008db008c2d002 (not tested).
 
 Controls
 --------
