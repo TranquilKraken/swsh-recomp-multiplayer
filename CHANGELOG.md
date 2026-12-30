@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Above 1080p, the glow around small bright lights was a grid of dots**: fireflies, sparks of attacks. It is smooth now, as
+  on the Switch. `blur_quality = 0` in `larecomp.ini` gives the old look back (that setting did nothing before).
+
+### For testers and developers
+- The glow's blurs are found by their shape (`glsl_is_blur`, `runtime/nvn/maxwell/translate.c`), not by address, so this
+  isn't tied to a game or version. Changing `blur_quality` prepares the shaders again.
+
 ## 0.6.1 (2026-12-28)
 
 ### Changed

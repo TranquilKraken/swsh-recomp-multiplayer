@@ -1886,6 +1886,65 @@ static const char *glsl_sampler_type(const ShaderTexture *t, int slot, const Sha
     return names[ty][t->shadow ? 1 : 0];
 }
 
+// The game's blurs (glow, 480x270 and smaller) read a few points of one texture, spaced for its size on the Switch, and
+// count on the bilinear filter to cover the pixels between them. With a higher internal resolution the texture has more
+// pixels and the reads skip some: a small bright light becomes a grid of dots. Such a shader only adds up weighted reads
+// of one 2D texture (3 or more, level 0, nothing compared or clamped); its reads become blur_read's, which cover what
+// one bilinear read covers on the Switch.
+static bool blur_quality_on(void) {  // (settings, read once like maxwell_pcss_k: it is in the translation)
+    static int on = -1;
+    if (on < 0) on = g_settings.blur_quality;
+    return on != 0;
+}
+
+static bool glsl_is_blur(const Ctx *c, const char *body) {
+    static const char read[] = "textureLod(t0, vec2(";
+    if (c->stage != STAGE_FRAGMENT || c->info->ntex != 1 || c->info->tex[0].type != TEXTYPE_2D || c->info->tex[0].shadow ||
+        c->omap_target != 0xF || c->omap_depth || !blur_quality_on())
+        return false;
+    static const char *const other[] = {"fmin(", "fmax(", "bool cmp", "sqrt(", "discard", "texelFetch(", "tsize0("};
+    for (size_t i = 0; i < sizeof other / sizeof *other; i++)
+        if (strstr(body, other[i])) return false;
+    int reads = 0, all = 0;
+    for (const char *q = body; (q = strstr(q, read)); q += sizeof read - 1) {
+        const char *nl = strchr(q, '\n'), *lod = strstr(q, ", 0.0f)");
+        if (!lod || (nl && lod > nl)) return false;
+        reads++;
+    }
+    for (const char *q = body; (q = strstr(q, "texture")); q += 7) all++;
+    return reads >= 3 && reads == all;
+}
+
+static void glsl_blur_reads(Str *body) {  // textureLod(t0, vec2(..), 0.0f) -> blur_read(vec2(..))
+    static const char from[] = "textureLod(t0, ", lod[] = ", 0.0f)";
+    Str o = {0};
+    const char *at = body->buf;
+    for (const char *q; (q = strstr(at, from));) {
+        const char *end = strstr(q, lod);
+        sp(&o, "%.*sblur_read(%.*s)", (int)(q - at), at, (int)(end - q - (sizeof from - 1)), q + sizeof from - 1);
+        at = end + sizeof lod - 1;
+    }
+    sp(&o, "%s", at);
+    free(body->buf);
+    *body = o;
+}
+
+// A bilinear read weighs what is up to one texel away with a tent; on a texture drawn s times larger the same tent is s
+// texels wide: a sum of 3 x 3 closer reads (exactly it at 2x), 5 x 5 above 2x.
+static const char glsl_blur_read[] =
+    "vec4 blur_read(vec2 p) {\n"
+    "  vec2 sc = rscale[1].xy;\n"
+    "  if (max(sc.x, sc.y) < 1.01f) return textureLod(t0, p, 0.0f);\n"
+    "  int n = max(sc.x, sc.y) > 2.01f ? 2 : 1;\n"
+    "  vec2 d = max(sc, vec2(1.0f)) / (float(n + 1) * vec2(textureSize(t0, 0)));\n"
+    "  vec4 sum = vec4(0.0f); float total = 0.0f;\n"
+    "  for (int y = -n; y <= n; y++) for (int x = -n; x <= n; x++) {\n"
+    "    float w = float((n + 1 - abs(x)) * (n + 1 - abs(y)));\n"
+    "    sum += w * textureLod(t0, p + vec2(x, y) * d, 0.0f); total += w;\n"
+    "  }\n"
+    "  return sum / total;\n"
+    "}\n";
+
 // Declarations + entry point around the (rewritten) body; mirrors the MSL assembly in maxwell_translate.
 static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
     ShaderInfo *info = c->info;
@@ -1893,6 +1952,11 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
     int stage = c->stage;
     Str body = {0};
     glsl_rewrite(c, &body, c->body.buf ? c->body.buf : "");
+    bool blur = body.buf && glsl_is_blur(c, body.buf);
+    if (blur) {
+        glsl_blur_reads(&body);
+        c->uses_rscale = true;
+    }
     if (info->uses_gmem && (info->cbuf_mask & (1u << GMEM_BUFFER_INDEX))) fail(c, "cbuf %d clashes with gmem", GMEM_BUFFER_INDEX);
     if (info->cbuf_mask >> 18) fail(c, "cbuf index out of range");
     for (int i = 0; i < info->ntex; i++)
@@ -2015,6 +2079,7 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
                    "  return texture(s, vec4(c + (p.xy - c) * pc_w, p.z, p.w));\n"
                    "}\n", dbgw ? "  return pc_w;\n" : "");
     }
+    if (blur) sp(&s, "%s", glsl_blur_read);
     sp(&s, "void main() {\n");
     if (stage == STAGE_VERTEX) {
         sp(&s, "  gl_Position = vec4(0, 0, 0, 1);\n");
@@ -2364,8 +2429,8 @@ ShaderInfo *maxwell_translate(const uint8_t *blob, size_t max_size, int stage, c
 // preparation, nvn/vulkan/prep.c) is redone for another build.
 // TRANSLATOR_ID (Makefile): a hash of the translator's sources, so a rebuild for another reason keeps the prepared
 // shaders. A build without it falls back to the compile time (every build prepares again).
-// The soft shadows' strength is part of it: the shaders it changes are prepared again when it changes (a draw would
-// otherwise miss every prepared part of them).
+// The soft shadows' strength and the blur quality are part of it: the shaders they change are prepared again when they
+// change (a draw would otherwise miss every prepared part of them).
 const char *maxwell_build_stamp(void) {
     static char stamp[96];
     if (!stamp[0]) {
@@ -2374,7 +2439,7 @@ const char *maxwell_build_stamp(void) {
 #else
         const char *id = __DATE__ " " __TIME__;
 #endif
-        snprintf(stamp, sizeof stamp, "%s-pcss%.0f", id, maxwell_pcss_k() * 100);
+        snprintf(stamp, sizeof stamp, "%s-pcss%.0f-blur%d", id, maxwell_pcss_k() * 100, blur_quality_on());
     }
     return stamp;
 }
