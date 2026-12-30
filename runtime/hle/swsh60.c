@@ -70,7 +70,13 @@ static const Swsh60Build k_builds[] = {
      {{0x70009b77d0ull, 0xc0}, {0x70009b5580ull, 0xb8}},
      {0x70014d43f0ull, 0x7000a17d2cull, 0x70014d3fc0ull, 0x70014d4478ull, 0x700096dbc0ull, 0x700096dd30ull},
      0x700206128cull, "Sword 1.3.2"},
+    // Shield's main is the same code with a few places moved (k_moved_in_shield below)
+    {{0xa1, 0x68, 0x02, 0x62, 0x5e, 0x78, 0x26, 0xbf}, 0x700203eeb8ull, 0x70005df580ull, 0x7000599650ull, 0x70005a53fcull,
+     {{0x70009b77d0ull, 0xc0}, {0x70009b5580ull, 0xb8}},
+     {0x70014d4420ull, 0x7000a17d2cull, 0x70014d3ff0ull, 0x70014d44a8ull, 0x700096dbc0ull, 0x700096dd30ull},
+     0x700206128cull, "Shield 1.3.2"},
 };
+enum { SWORD_100, SWORD_132, SHIELD_132 };  // (in k_builds)
 
 #define TABLE_INDEX_60HZ 0  // 16666667 ns
 #define TABLE_INDEX_30HZ 1  // 33333334 ns
@@ -93,7 +99,32 @@ static const Swsh60Build *build_of(const char *exefs) {
 }
 
 bool swsh60_supported(const char *exefs) { return build_of(exefs) != NULL; }
-bool swsh60_is_sword132(const char *exefs) { return build_of(exefs) == &k_builds[1]; }
+bool swsh60_is_sword132(const char *exefs) { return build_of(exefs) == &k_builds[SWORD_132]; }
+
+// The other files' hooks are written with the addresses of Sword 1.3.2. Shield 1.3.2 has the same functions, with the same
+// layouts of the game's objects: up to LAST_UNMOVED at the same addresses, after it moved by a few instructions. Only the
+// addresses in use are listed, each one checked in Shield's main.
+#define LAST_UNMOVED 0x7000c940b0ull
+static const uint64_t k_moved_in_shield[][2] = {
+    // storyscenes.c
+    {0x7000cf2740, 0x7000cf2770}, {0x7000cf30e0, 0x7000cf3110}, {0x7000cfdde0, 0x7000cfde10},
+    {0x7000cfdf50, 0x7000cfdf80}, {0x7000d34b40, 0x7000d34b70}, {0x7000d34fc0, 0x7000d34ff0},
+    {0x7000d35150, 0x7000d35180}, {0x7000d35360, 0x7000d35390}, {0x7000d45710, 0x7000d45740},
+    {0x7000d65990, 0x7000d659c0}, {0x7000d65a90, 0x7000d65ac0}, {0x7000d65ad0, 0x7000d65b00},
+    {0x7000d65d30, 0x7000d65d60}, {0x7000d880f0, 0x7000d88120}, {0x7000d89d20, 0x7000d89d50},
+    {0x7000d8b200, 0x7000d8b230}, {0x7000d8c4f0, 0x7000d8c520},
+    // textspeed.c, gameheap.c
+    {0x70013bcfa0, 0x70013bcfd0}, {0x7001612f50, 0x7001612fe0},
+};
+
+// What is at this address of Sword 1.3.2, in the running build. 0: not known there (a hook at 0 is not registered).
+uint64_t swsh132_addr(uint64_t sword132) {
+    if (g_build != &k_builds[SHIELD_132] || sword132 <= LAST_UNMOVED) return sword132;
+    for (size_t i = 0; i < sizeof k_moved_in_shield / sizeof *k_moved_in_shield; i++)
+        if (k_moved_in_shield[i][0] == sword132) return k_moved_in_shield[i][1];
+    LOG("[swsh60] %llx: not known in Shield 1.3.2\n", (unsigned long long)sword132);
+    return 0;
+}
 
 // set_step(x0 = the timers, w1 = which timer, w2 = table index): timer.step = table[index]. A step of 1/30 s becomes one
 // of 1/60 s by asking for the other entry; the game's own function then does the rest.
@@ -210,9 +241,7 @@ static int scene_state_hook(Cpu *c, uint64_t addr) {
 }
 
 static void hook_game(void) {
-    static bool hooked;
-    if (hooked || !g_on || !g_build->set_step) return;
-    hooked = true;
+    if (!g_on || !g_build->set_step) return;  // (registering a hook again changes nothing)
     rt_register_fnhook_abs(g_build->set_step, set_step_hook);
     rt_register_fnhook_abs(g_build->sample_track, sample_track_hook);
     for (int i = 0; i < N_LANDINGS; i++) rt_register_fnhook_abs(g_build->landing[i].update, landing_hook);
@@ -232,17 +261,18 @@ void swsh60_configure(const char *exefs) {
     if (g_build) LOG("[swsh60] %s: 60 fps %s\n", g_build->name, g_on ? "on" : "off");
     hook_game();
     extern void uimouse_configure(bool sword132);  // (runtime/hle/uimouse.c: the mouse in the menus)
-    uimouse_configure(g_build == &k_builds[1]);
-    extern void stringpool_configure(bool sword132);  // (runtime/hle/stringpool.c: a crash in the game's shared strings)
-    stringpool_configure(g_build == &k_builds[1]);
-    extern void gameheap_configure(bool sword132);  // (runtime/hle/gameheap.c: more room for models, and notices a full heap)
-    gameheap_configure(g_build == &k_builds[1]);
-    extern void textspeed_configure(bool sword132);  // (runtime/hle/textspeed.c: how fast messages type)
-    textspeed_configure(g_build == &k_builds[1]);
-    extern void storyscenes_configure(bool sword132);  // (runtime/hle/storyscenes.c: story scenes at 60 fps)
-    storyscenes_configure(g_build == &k_builds[1]);
+    uimouse_configure(g_build == &k_builds[SWORD_132]);
+    bool v132 = g_build == &k_builds[SWORD_132] || g_build == &k_builds[SHIELD_132];
+    extern void stringpool_configure(bool v132);  // (runtime/hle/stringpool.c: a crash in the game's shared strings)
+    stringpool_configure(v132);
+    extern void gameheap_configure(bool v132);  // (runtime/hle/gameheap.c: more room for models, and notices a full heap)
+    gameheap_configure(v132);
+    extern void textspeed_configure(bool v132);  // (runtime/hle/textspeed.c: how fast messages type)
+    textspeed_configure(v132);
+    extern void storyscenes_configure(bool v132);  // (runtime/hle/storyscenes.c: story scenes at 60 fps)
+    storyscenes_configure(v132);
     extern void gymoutfit_configure(bool sword132);  // (runtime/hle/gymoutfit.c: the outfit worn in gym challenges)
-    gymoutfit_configure(g_build == &k_builds[1]);
+    gymoutfit_configure(g_build == &k_builds[SWORD_132]);
 }
 
 const char *swsh60_build_name(void) { return g_build ? g_build->name : NULL; }  // (the crash report)

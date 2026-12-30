@@ -1,5 +1,5 @@
 // Fix for a crash in the game's own string pool (upstream #26, #11: "no function at 72bbd6b3a8", or a null read at 0x18
-// in f_70005cf9a0; often as a Poke Ball hits). Sword 1.3.2 only: the addresses are its.
+// in f_70005cf9a0; often as a Poke Ball hits). Version 1.3.2 only; the addresses are Sword's.
 //
 // The game keeps one shared, reference-counted copy of each path string. Dropping the last reference is two steps, and
 // only the second one holds the pool's lock:
@@ -27,6 +27,7 @@
 
 void rt_register_fnhook_abs(uint64_t addr, int (*fn)(Cpu *c, uint64_t addr));  // runtime/fnhook.c
 void rt_call_original(Cpu *c, uint64_t addr);
+uint64_t swsh132_addr(uint64_t sword132);  // runtime/hle/swsh60.c: that address in the running build (Sword or Shield 1.3.2)
 
 #define POOL_LOOKUP 0x70005cf520ull   // (x0 = pool, x1 = text, x8 -> out): the shared string, one reference added
 #define POOL_DISPOSE 0x70005cf3e0ull  // (x0 = string): its count reached 0
@@ -53,7 +54,7 @@ static Rescue *g_rescues;
 static size_t g_nrescues, g_rescues_cap;
 static uint64_t g_total_rescues;
 
-static bool g_active;  // this boot is Sword 1.3.2 (the hooks stay registered when the player switches games)
+static bool g_active;  // this boot is version 1.3.2 (the hooks stay registered when the player switches games)
 static bool g_fix = true;
 static bool g_test;
 
@@ -150,18 +151,18 @@ static int dispose_hook(Cpu *c, uint64_t addr) {
 }
 
 // runtime/hle/swsh60.c, before each boot
-void stringpool_configure(bool sword132) {
-    static bool hooked;
-    g_active = sword132;
-    if (!sword132 || hooked) return;
+void stringpool_configure(bool v132) {
+    static bool hooked;  // (once is enough: these two are at the same addresses in Sword and Shield)
+    g_active = v132;
+    if (!v132 || hooked) return;
     const char *fix = getenv("LARECOMP_STRING_FIX"), *test = getenv("LARECOMP_STRING_TEST");
     g_fix = !fix || atoi(fix);
     g_test = test && atoi(test);
     if (!g_fix && !g_test) return;
     hooked = true;
-    if (g_fix) rt_register_fnhook_abs(POOL_LOOKUP, lookup_hook);
-    rt_register_fnhook_abs(POOL_DISPOSE, dispose_hook);
-    LOG("[stringpool] shared strings: fix %s%s (Sword 1.3.2)\n", g_fix ? "on" : "off", g_test ? ", test on" : "");
+    if (g_fix) rt_register_fnhook_abs(swsh132_addr(POOL_LOOKUP), lookup_hook);
+    rt_register_fnhook_abs(swsh132_addr(POOL_DISPOSE), dispose_hook);
+    LOG("[stringpool] shared strings: fix %s%s\n", g_fix ? "on" : "off", g_test ? ", test on" : "");
 }
 
 // The next boot has a new pool, and a thread stopped inside a hook would have left the lock taken

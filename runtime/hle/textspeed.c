@@ -1,4 +1,5 @@
-// How fast messages type (Sword 1.3.2): the F12 menu's text speeds, Faster and Instant, and the right speed at 60 fps.
+// How fast messages type (Sword and Shield 1.3.2; the addresses are Sword's): the F12 menu's text speeds, Faster and
+// Instant, and the right speed at 60 fps.
 //
 // A message types in tries: so many per update, and one try in (interval + 1) shows a letter. The game picks both numbers
 // from a table by the text speed in its Options, meant for 30 updates per second:
@@ -17,6 +18,7 @@
 
 void rt_register_fnhook_abs(uint64_t addr, int (*fn)(Cpu *c, uint64_t addr));  // runtime/fnhook.c
 void rt_call_original(Cpu *c, uint64_t addr);
+uint64_t swsh132_addr(uint64_t sword132);  // runtime/hle/swsh60.c: that address in the running build (Sword or Shield 1.3.2)
 bool swsh60_enabled(void);  // runtime/hle/swsh60.c: the game runs at 60 fps
 
 #define SET_SPEED 0x70013bcfa0ull       // (x0 = the text, w1 = the text speed, w2 = 1: it counts 60 updates per second)
@@ -86,14 +88,12 @@ static int box_animation_ended_hook(Cpu *c, uint64_t addr) {
 static bool g_known;
 bool textspeed_known(void) { return g_known; }  // (the F12 menu: the choice is offered)
 
-// runtime/hle/swsh60.c, before each boot: Sword 1.3.2 only (the addresses are its)
-void textspeed_configure(bool sword132) {
-    static bool hooked;
-    g_known = sword132;
-    if (!sword132 || hooked) return;
-    hooked = true;
-    rt_register_fnhook_abs(SET_SPEED, set_speed_hook);
-    rt_register_fnhook_abs(SET_HELD_SPEED, set_held_speed_hook);
-    rt_register_fnhook_abs(SET_CLOSING, set_closing_hook);
-    rt_register_fnhook_abs(BOX_ANIMATION_ENDED, box_animation_ended_hook);
+// runtime/hle/swsh60.c, before each boot: version 1.3.2 only
+void textspeed_configure(bool v132) {
+    g_known = v132;
+    if (!v132) return;
+    rt_register_fnhook_abs(swsh132_addr(SET_SPEED), set_speed_hook);
+    rt_register_fnhook_abs(swsh132_addr(SET_HELD_SPEED), set_held_speed_hook);
+    rt_register_fnhook_abs(swsh132_addr(SET_CLOSING), set_closing_hook);
+    rt_register_fnhook_abs(swsh132_addr(BOX_ANIMATION_ENDED), box_animation_ended_hook);
 }

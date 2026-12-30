@@ -43,17 +43,18 @@ everything else is the original.
   - **Black menus**: black menus and battle panels, and grey message boxes. It also hides the Y-Comm button and the stamps
     that pop up above it; Y-Comm still works.
   - **Black menus, X and Y swapped**: the same, with the X and Y button pictures swapped for an Xbox controller.
-- Two faster text speeds, **Faster** and **Instant**, in the F12 menu's **Game** tab (Sword 1.3.2).
+- Two faster text speeds, **Faster** and **Instant**, in the F12 menu's **Game** tab (1.3.2).
 - At 60 fps, menus, battle scenes, messages and story scenes run at the right speed instead of too fast, the stadium crowd
-  no longer flickers, and battles no longer stop after a gym leader's Pokémon Dynamaxes (Sword 1.3.2).
+  no longer flickers, and battles no longer stop after a gym leader's Pokémon Dynamaxes (1.3.2; in *Shield*
+  only menus, messages and wild battles were tried).
 - Each install gets a random player ID, and your character's name from the save is the name other copies are given. In
   the original every copy has the same identity, so two could not tell each other apart. The ID is kept in
   `larecomp.ini`: don't share that file.
 - The game no longer freezes when it tries to show one of the console's connection error messages. The message goes to
   the log instead.
-- A crash in battles, often as a Poké Ball hits, is fixed (Sword 1.3.2). The original has it too.
+- A crash in battles, often as a Poké Ball hits, is fixed (1.3.2). The original has it too.
 - Mods with bigger Pokémon models or textures no longer crash the Pokémon screen as soon as the game's 13.5 MB for them
-  are full (Sword 1.3.2). Very big ones still can.
+  are full (1.3.2). Very big ones still can.
 - Crash reports end with a summary: version, active mods, and whether the game ran out of memory.
 - The start screen's page list works with the keyboard, its text fields open the on-screen keyboard with a controller,
   and long descriptions wrap instead of running off the window.
@@ -102,9 +103,9 @@ Switch (system services, NVN graphics on Vulkan, audio, controllers). **It is no
 > obtain them. A fan project, not affiliated with Nintendo, The Pokémon Company, Game Freak or Creatures.
 
 > [!NOTE]
-> **Work in progress.** Tested with *Sword* 1.3.2 and its Expansion Pass on one PC; *Shield* has **not been tested**
-> yet, and the game hasn't been played from start to finish on this port. Bug reports, fixes and test results from
-> other PCs are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
+> **Work in progress.** Tested with *Sword* 1.3.2 and its Expansion Pass on one PC; *Shield* 1.3.2 has only been
+> tried briefly (menus, messages, wild battles), and the game hasn't been played from start to finish on this port. Bug
+> reports, fixes and test results from other PCs are very welcome ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 <table>
 <tr>
@@ -165,7 +166,7 @@ this port has:
 
 - *Pokémon Sword* **1.3.2** (with the 1.3.2 update applied to the extracted files): the most tested
 - the Expansion Pass DLC data (optional; set up by hand for now, see [Expansion Pass](#expansion-pass-optional))
-- *Pokémon Shield*: recognized, **not tested** (no dump available here)
+- *Pokémon Shield* **1.3.2**: tried briefly, 60 fps included
 - `.xci` / `.nsp` files must be extracted first
 
 ## How to play

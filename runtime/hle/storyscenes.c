@@ -1,5 +1,5 @@
-// Story scenes at 60 fps (Sword 1.3.2). They are made for 30 updates per second, and their lengths are counts of updates:
-// at 60 they ran out in half the time. The hooks below give each count its real length. All movement stays at 60 fps.
+// Story scenes at 60 fps (Sword and Shield 1.3.2; the addresses are Sword's). They are made for 30 updates per second, and
+// their lengths are counts of updates: at 60 they ran out in half the time. The hooks below give each count its real length. All movement stays at 60 fps.
 //
 // There are two kinds of scenes:
 //  - scripts: the field's events. A script starts a walk, a camera move or a fade, each with a length, and pauses;
@@ -13,9 +13,10 @@
 uint64_t renderer_game_frame(void);
 void rt_register_fnhook_abs(uint64_t addr, int (*fn)(Cpu *c, uint64_t addr));  // runtime/fnhook.c
 void rt_call_original(Cpu *c, uint64_t addr);
+uint64_t swsh132_addr(uint64_t sword132);  // runtime/hle/swsh60.c: that address in the running build (Sword or Shield 1.3.2)
 bool swsh60_enabled(void);  // runtime/hle/swsh60.c: the game runs at 60 fps
 
-// Hooks stay when another game is started, so each one checks this first: this boot is Sword 1.3.2 at 60 fps.
+// Hooks stay when another game is started, so each one checks this first: this boot is version 1.3.2 at 60 fps.
 static bool g_active;
 
 static int32_t *int_at(uint64_t object, uint32_t offset) { return (int32_t *)(uintptr_t)(object + offset); }
@@ -125,7 +126,7 @@ static const struct { uint64_t update; uint32_t running, count, length; } k_effe
 static int effect_hook(Cpu *c, uint64_t addr) {
     if (!g_active) return 0;
     for (int i = 0; i < N_EFFECTS; i++) {
-        if (k_effects[i].update != addr) continue;
+        if (swsh132_addr(k_effects[i].update) != addr) continue;
         bool running = *(uint8_t *)(uintptr_t)(c->x[0] + k_effects[i].running);
         int32_t *length = int_at(c->x[0], k_effects[i].length);
         if (running && *int_at(c->x[0], k_effects[i].count) == 0 && *length > 0) *length *= 2;
@@ -185,7 +186,7 @@ static void turn_halfway(float *turn, const float before[4]) {
 static int action_hook(Cpu *c, uint64_t addr) {
     if (!g_active) return 0;
     int a = 0;
-    while (a < N_ACTIONS - 1 && k_actions[a].update != addr) a++;
+    while (a < N_ACTIONS - 1 && swsh132_addr(k_actions[a].update) != addr) a++;
     uint64_t action = c->x[0], character = *(uint64_t *)(uintptr_t)(action + ACTION_CHARACTER);
     uint64_t holder = k_actions[a].holder ? *(uint64_t *)(uintptr_t)(action + k_actions[a].holder) : action;
     if (!character || !holder) return 0;
@@ -211,24 +212,22 @@ static int action_hook(Cpu *c, uint64_t addr) {
     return 1;
 }
 
-// runtime/hle/swsh60.c, before each boot: Sword 1.3.2 only (the addresses are its), and only at 60 fps
-void storyscenes_configure(bool sword132) {
-    static bool hooked;
-    g_active = sword132 && swsh60_enabled();
-    if (!g_active || hooked) return;
-    hooked = true;
-    rt_register_fnhook_abs(DEMO_ADVANCE, demo_advance_hook);
-    rt_register_fnhook_abs(SCRIPT_WAIT, script_wait_hook);
-    rt_register_fnhook_abs(CAMERA_MOVE, camera_move_hook);
-    rt_register_fnhook_abs(CAMERA_RETURN, camera_return_hook);
-    rt_register_fnhook_abs(SHAKE_START, shake_start_hook);
-    rt_register_fnhook_abs(SHAKE_FADE, shake_fade_hook);
-    rt_register_fnhook_abs(HAND_SHAKE_START, hand_shake_start_hook);
-    rt_register_fnhook_abs(HAND_SHAKE_FADE, shake_fade_hook);
-    rt_register_fnhook_abs(FADE_IN, fade_in_hook);
-    rt_register_fnhook_abs(FADE_OUT, fade_out_hook);
-    for (int i = 0; i < N_EFFECTS; i++) rt_register_fnhook_abs(k_effects[i].update, effect_hook);
-    rt_register_fnhook_abs(EYES_LOOK, eyes_look_hook);
-    rt_register_fnhook_abs(WALK_START, walk_start_hook);
-    for (int i = 0; i < N_ACTIONS; i++) rt_register_fnhook_abs(k_actions[i].update, action_hook);
+// runtime/hle/swsh60.c, before each boot: version 1.3.2 only, and only at 60 fps
+void storyscenes_configure(bool v132) {
+    g_active = v132 && swsh60_enabled();
+    if (!g_active) return;
+    rt_register_fnhook_abs(swsh132_addr(DEMO_ADVANCE), demo_advance_hook);
+    rt_register_fnhook_abs(swsh132_addr(SCRIPT_WAIT), script_wait_hook);
+    rt_register_fnhook_abs(swsh132_addr(CAMERA_MOVE), camera_move_hook);
+    rt_register_fnhook_abs(swsh132_addr(CAMERA_RETURN), camera_return_hook);
+    rt_register_fnhook_abs(swsh132_addr(SHAKE_START), shake_start_hook);
+    rt_register_fnhook_abs(swsh132_addr(SHAKE_FADE), shake_fade_hook);
+    rt_register_fnhook_abs(swsh132_addr(HAND_SHAKE_START), hand_shake_start_hook);
+    rt_register_fnhook_abs(swsh132_addr(HAND_SHAKE_FADE), shake_fade_hook);
+    rt_register_fnhook_abs(swsh132_addr(FADE_IN), fade_in_hook);
+    rt_register_fnhook_abs(swsh132_addr(FADE_OUT), fade_out_hook);
+    for (int i = 0; i < N_EFFECTS; i++) rt_register_fnhook_abs(swsh132_addr(k_effects[i].update), effect_hook);
+    rt_register_fnhook_abs(swsh132_addr(EYES_LOOK), eyes_look_hook);
+    rt_register_fnhook_abs(swsh132_addr(WALK_START), walk_start_hook);
+    for (int i = 0; i < N_ACTIONS; i++) rt_register_fnhook_abs(swsh132_addr(k_actions[i].update), action_hook);
 }

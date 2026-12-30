@@ -9,6 +9,8 @@
 
 #include "../../runtime/hle/stringpool.c"
 
+uint64_t swsh132_addr(uint64_t sword132) { return sword132; }  // (as in Sword)
+
 volatile int g_fnhook, g_fnprof;
 void rt_log(const char *fmt, ...) { (void)fmt; }
 void rt_log_flush(void) {}

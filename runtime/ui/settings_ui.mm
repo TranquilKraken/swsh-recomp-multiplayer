@@ -535,8 +535,8 @@ void ui_page_graphics(float x, bool known) {
         ImGui::BeginDisabled(!known);
         if (ui_combo("##fps", &f, fr, 2)) g_settings.fps = f ? 60 : 30;
         ImGui::EndDisabled();
-        ui_tip(!known ? UI_T("Only with Sword 1.3.2 (or 1.0.0) for now.", "Por enquanto só no Sword 1.3.2 (ou 1.0.0).",
-                             "Пока только Sword 1.3.2 (или 1.0.0).")
+        ui_tip(!known ? UI_T("Only with version 1.3.2 (or Sword 1.0.0) for now.", "Por enquanto só na versão 1.3.2 (ou no Sword 1.0.0).",
+                             "Пока только версия 1.3.2 (или Sword 1.0.0).")
                       : UI_T("The whole game at 60 fps, like the community's 60 fps patch. Takes effect the next time the game starts.",
                              "O jogo todo a 60 fps, como o patch de 60 fps da comunidade. Vale na próxima vez que o jogo abrir.",
                              "Вся игра в 60 к/с, как патч сообщества. Применяется при следующем запуске."));
@@ -640,7 +640,7 @@ void ui_page_game(bool text_known) {
     ImGui::BeginDisabled(!text_known);
     if (ui_combo("##textspeed", &v, speeds, 3)) g_settings.text_speed = v;
     ImGui::EndDisabled();
-    ui_tip(!text_known ? UI_T("Only with Sword 1.3.2 for now.", "Por enquanto só no Sword 1.3.2.", "Пока только Sword 1.3.2.")
+    ui_tip(!text_known ? UI_T("Only with version 1.3.2 for now.", "Por enquanto só na versão 1.3.2.", "Пока только версия 1.3.2.")
                        : UI_T("The game's: as set in its own Options. Faster: twice its Fast. Instant: each message appears "
                               "whole. Starts with the next message.",
                               "Do jogo: como nas Opções do jogo. Mais rápida: o dobro da Rápida. Instantânea: cada mensagem "
