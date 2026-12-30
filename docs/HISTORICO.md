@@ -247,6 +247,20 @@ Diagnóstico dos módulos e da cobertura: [DIAGNOSTICO-SWSH.md](DIAGNOSTICO-SWSH
 
 ---
 
+### Shield 1.3.2 a 60 fps (30/12/2026)
+- **Sintoma.** No Shield a opção de 60 fps ficava desativada. Só com o patch da comunidade (a tabela de tempos, no mesmo
+  endereço do Sword), menus, mensagens e batalhas rodavam ao dobro da velocidade.
+- **Diagnóstico.** O build id do Shield (`a16802625e7826bf`) não estava em `k_builds`, e as correções são ganchos em endereços
+  do Sword 1.3.2. Sem um `main` do Sword para usar o `tools/addrmap.py`, cada endereço foi conferido no `main` do Shield: início
+  de função chamada ou apontada, chamadas entre as funções (`bl`), campos dos objetos e constantes no código desmontado.
+- **Causa.** Os dois `main` são quase iguais: mesmos endereços até `7000c940b0`, +0x30 nos usados de `7000cf2740` a
+  `70014d4478`, +0x90 em `7001612f50`. Cuidado com esse último: +0x34 também é o retorno de uma chamada a `HEAP_INIT`, mas de
+  um heap de 2 MB; o dos modelos é o de 13,5 MB (`0xd80000`).
+- **Correção.** Entrada do Shield em `k_builds` e `swsh132_addr` (`runtime/hle/swsh60.c`), que traduz os endereços dos ganchos.
+- **Medido** (30 fps / 60 fps antes / 60 fps agora): pulso do cursor do menu X 667 / 333 / 667 ms; mensagem sendo escrita
+  133 / 33 / 133 ms; as duas primeiras mensagens de uma batalha selvagem 5,2 / 2,8 / 5,0 s.
+- **Falta testar no Shield:** Dynamax, ginásios, cenas da história, Max Raid e multiplayer.
+
 ## Lições aprendidas
 - **Medir antes de chutar.** Os maiores avanços vieram de instrumentação: dump de threads, motivo dos draws
   pulados, gravação do áudio, log de quem chama cada função.

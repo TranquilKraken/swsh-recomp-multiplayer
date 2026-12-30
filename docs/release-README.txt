@@ -13,7 +13,7 @@ NO GAME FILES ARE INCLUDED. You need your own legally obtained copy of Pokemon S
 and romfs folders).
 
 Supported: Pokemon Sword (title id 0100ABF008968000) version 1.3.2, the most tested, with or without the Expansion
-Pass. Pokemon Shield (01008DB008C2C000) is recognized but NOT TESTED yet. Cartridge or eShop, any region; extract the
+Pass. Pokemon Shield (01008DB008C2C000) 1.3.2 has only been tried briefly. Cartridge or eShop, any region; extract the
 game with the 1.3.2 update applied. Packed files (.xci, .nsp, .nsz, .nca) must be extracted first.
 
 Requirements
@@ -46,7 +46,7 @@ plugged in. Its files are in Recomp Launcher's folder for the game (recompdata),
 Options (start screen, and F12 in the game): resolution, fullscreen, 30 / 60 fps, anti-aliasing (SMAA, TAA, NVIDIA
 DLAA), ambient occlusion, shadow resolution, brightness, contrast, saturation, volume, the controller layout (Nintendo /
 Xbox), the keys, the mouse, and mods (several at once). In the game, F12 > Game also has two faster text speeds, Faster
-and Instant (Sword 1.3.2). More in larecomp.ini.
+and Instant (version 1.3.2). More in larecomp.ini.
 
 NVIDIA DLAA (RTX cards) uses NVIDIA's DLSS model, nvngx_dlss.dll, included next to SwShRecomp.exe (NVIDIA DLSS,
 Copyright NVIDIA Corporation, redistributed under the NVIDIA DLSS SDK license: github.com/NVIDIA/DLSS). It needs a

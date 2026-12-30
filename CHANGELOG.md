@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **60 fps for Pokémon Shield 1.3.2.** Menus, messages and wild battles were tried and run at the right speed. The other
+  fixes made for Sword 1.3.2 are now on in Shield too, but were not tried there: story scenes, the stadium crowd, battles
+  that stopped after a Dynamax, the faster text speeds and the extra memory for bigger models. So is the fix for the battle
+  crash. The mouse in the menus and Gym outfits are still Sword only.
+
+### For testers and developers
+- Shield's main is Sword's with a few places moved, and its objects have the same layouts. The hooks stay written with
+  Sword's addresses, and `swsh132_addr` (`runtime/hle/swsh60.c`) gives the running build's: the same up to `7000c940b0`,
+  a table after it. An address that isn't in the table is logged and not hooked.
+- Measured in Shield, 30 fps / 60 fps with only the community's patch / 60 fps now: the X menu cursor's pulse 667 / 333 /
+  667 ms; a message typing 133 / 33 / 133 ms; a wild battle's first two messages 5.2 / 2.8 / 5.0 s.
+- Not tried in Shield: Dynamax, Gym battles, story scenes, Max Raid Battles, multiplayer.
+
 ## 0.6.1 (2026-12-28)
 
 ### Changed

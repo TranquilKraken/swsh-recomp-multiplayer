@@ -1,5 +1,5 @@
 // The game's own heaps: more room for the ones Pokemon models are shown from, and a note for the crash report when any
-// heap runs out. Sword 1.3.2 only: the addresses are its.
+// heap runs out. Version 1.3.2 only; the addresses are Sword's.
 //
 // The game splits its memory into many heaps of fixed sizes, often one per screen (the Pokemon screen's holds 13.5 MB).
 // A full heap answers NULL, and much of the game never checks for that: it crashes later, in code that says nothing
@@ -29,6 +29,7 @@
 
 void rt_register_fnhook_abs(uint64_t addr, int (*fn)(Cpu *c, uint64_t addr));  // runtime/fnhook.c
 void rt_call_original(Cpu *c, uint64_t addr);
+uint64_t swsh132_addr(uint64_t sword132);  // runtime/hle/swsh60.c: that address in the running build (Sword or Shield 1.3.2)
 
 #define HEAP_ALLOCATE 0x7000661260ull  // (x0 = heap, x1 = size, x2 = alignment) -> x0 = the memory, or NULL
 #define HEAP_INIT 0x7000660770ull      // (x0 = heap, x1 = its memory, x2 = the size of that, x3 = backup heap or NULL)
@@ -60,7 +61,7 @@ static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;  // guards the two be
 static Failure g_last;
 static uint64_t g_failures;
 
-static bool g_active;  // this boot is Sword 1.3.2 (the hook stays registered when the player switches games)
+static bool g_active;  // this boot is version 1.3.2 (the hook stays registered when the player switches games)
 
 // ---- more room for models
 static _Atomic uint64_t g_screens_heap;  // 0 until the game has made it
@@ -94,7 +95,7 @@ static uint64_t battle_lender(uint64_t battle, uint64_t slot) {
 
 // The backup for a heap that is being made, or 0. Only one that is sure to outlive it, and so whatever it lends.
 static uint64_t backup_for(uint64_t heap, uint64_t maker, const Cpu *c) {
-    if (maker == MAKES_MODEL_HEAP) {
+    if (maker == swsh132_addr(MAKES_MODEL_HEAP)) {
         uint64_t screens = g_screens_heap;
         return screens && heap_contains(screens, heap) ? screens : 0;
     }
@@ -156,13 +157,13 @@ void gameheap_describe(char *out, size_t cap) {
 }
 
 // runtime/hle/swsh60.c, before each boot
-void gameheap_configure(bool sword132) {
-    static bool hooked;
-    g_active = sword132;
-    if (!sword132 || hooked) return;
+void gameheap_configure(bool v132) {
+    static bool hooked;  // (once is enough: these two are at the same addresses in Sword and Shield)
+    g_active = v132;
+    if (!v132 || hooked) return;
     hooked = true;
-    rt_register_fnhook_abs(HEAP_ALLOCATE, allocate_hook);
-    rt_register_fnhook_abs(HEAP_INIT, init_hook);
+    rt_register_fnhook_abs(swsh132_addr(HEAP_ALLOCATE), allocate_hook);
+    rt_register_fnhook_abs(swsh132_addr(HEAP_INIT), init_hook);
 }
 
 // The next boot has new heaps, and a thread stopped inside note_failure would have left the lock taken

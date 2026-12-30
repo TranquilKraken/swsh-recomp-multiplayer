@@ -8,6 +8,8 @@
 
 #include "../../runtime/hle/gameheap.c"
 
+uint64_t swsh132_addr(uint64_t sword132) { return sword132; }  // (as in Sword)
+
 volatile int g_fnhook, g_fnprof;
 static _Atomic int g_logged;
 void rt_log(const char *fmt, ...) { (void)fmt; g_logged++; }

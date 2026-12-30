@@ -30,5 +30,5 @@ O estado vivo fica em `.agent/backlog.json` (`python tools/agent/supervisor.py s
 | TESTCLOCK | Com `LARECOMP_FIXED_TIME` o relógio somava o uptime do PC (o steady clock era o tick do sistema desde o boot do PC), então a hora do jogo, e a luz da cena, mudava entre rodadas | `13a2553` (steady clock = relógio do host na primeira leitura + tick desde então) | `tests/regression/room.json`: 122,7 em duas rodadas seguidas |
 
 ## Fora do escopo / NÃO TESTADO
-- Pokémon Shield (sem dump).
+- Pokémon Shield além de menus, mensagens e batalhas selvagens (1.3.2, 30/12/2026).
 - Wild Area, batalhas, Dynamax, clima, ciclo dia/noite, menus e inventário, cinemáticas.
