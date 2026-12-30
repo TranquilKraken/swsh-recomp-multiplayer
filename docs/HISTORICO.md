@@ -247,6 +247,22 @@ Diagnóstico dos módulos e da cobertura: [DIAGNOSTICO-SWSH.md](DIAGNOSTICO-SWSH
 
 ---
 
+### Brilho em grade de pontos acima de 1080p (30/12/2026)
+- **Sintoma.** Com resolução interna de 2160p, o brilho em volta de luzes pequenas (vaga-lumes, faíscas dos golpes) saía como
+  uma grade de pontos.
+- **Diagnóstico.** Um quadro da Rota 10 com cada passe salvo (`LARECOMP_DEBUG_FRAME`, `LARECOMP_SAVE_MSL`), em 1x e 2x: a
+  grade nasce nos borrões da cadeia de brilho (320x180, 160x90, 80x45). Numa captura de 1280 de largura os pontos ficam a
+  ~6 px; a distância entre as leituras (1,38 pixel de 320) prevê 5,5.
+- **Causa.** Esses shaders leem 3 a 5 pontos, com distâncias em pixels do Switch, e contam com o filtro bilinear para cobrir os
+  pixels entre eles. Com os alvos 2x maiores, cada leitura cobre metade da largura e sobram buracos. A opção `blur_quality`
+  existia, mas nenhum código a usava.
+- **Correção.** O tradutor reconhece esses shaders (uma textura 2D, 3 ou mais leituras no nível 0, só soma com pesos) e troca
+  cada leitura por `blur_read`: 3 x 3 leituras (5 x 5 acima de 2x) que cobrem o que uma leitura cobre no Switch.
+- **Medido** (Shield, Rota 10, 2x): brilho liso, com a mesma forma; média do passe final do brilho 0,047 -> 0,045; em 1x não
+  muda; nitidez da imagem final igual (1,93 -> 1,92). Os passes do brilho somam menos de 1 ms de ~22 ms de GPU (RTX 500
+  Ada). Conferido também na batalha do Eternatus a 2160p.
+- **Falta testar:** outras escalas (1440p, 4x) e o Sword.
+
 ## Lições aprendidas
 - **Medir antes de chutar.** Os maiores avanços vieram de instrumentação: dump de threads, motivo dos draws
   pulados, gravação do áudio, log de quem chama cada função.
