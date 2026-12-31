@@ -2047,6 +2047,7 @@ static void translate_program(void *arg) {
 // address; an entry is dropped when a copy writes over its code or the game hands a program over at that address.
 #define SH_TAB (1 << 14)
 static struct { uint64_t addr, hash; uint32_t size; } g_sh_tab[SH_TAB];
+static int g_sh_used;  // slots taken in g_sh_tab
 static uint64_t g_sh_lo = ~0ull, g_sh_hi;  // range of the cached blobs (a copy outside it has nothing to drop)
 static pthread_mutex_t g_sh_set_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t *g_sh_set;
@@ -2055,12 +2056,14 @@ static uint64_t stat_sh_hashed, stat_sh_dropped;
 // 64 KB pages that hold cached code (count per page): a copy that touches none of them has nothing to drop
 #define SH_PAGES (1 << 13)
 static struct { uint64_t page; uint32_t n; } g_sh_pages[SH_PAGES];
+static int g_sh_pages_used;  // slots ever taken in g_sh_pages (a freed one still lengthens the search, so it counts)
 static int sh_page_slot(uint64_t page, bool add) {
     uint32_t i = (uint32_t)(page ^ (page >> 13)) & (SH_PAGES - 1);
     for (int k = 0; k < SH_PAGES; k++, i = (i + 1) & (SH_PAGES - 1)) {
         if (g_sh_pages[i].page == page && g_sh_pages[i].n) return (int)i;
         if (!g_sh_pages[i].n) {
             if (!add) { if (!g_sh_pages[i].page) return -1; continue; }  // (a freed slot: keep probing)
+            if (!g_sh_pages[i].page) g_sh_pages_used++;
             g_sh_pages[i].page = page;
             return (int)i;
         }
@@ -2094,6 +2097,7 @@ static int sh_slot(uint64_t addr) {
 static void sh_drop_slot(int i) {  // (open addressing: re-insert the rest of the cluster)
     sh_pages_note(g_sh_tab[i].addr, g_sh_tab[i].size, -1);
     g_sh_tab[i].addr = 0;
+    g_sh_used--;
     stat_sh_dropped++;
     for (int j = (i + 1) & (SH_TAB - 1); g_sh_tab[j].addr; j = (j + 1) & (SH_TAB - 1)) {
         typeof(g_sh_tab[0]) e = g_sh_tab[j];
@@ -2113,7 +2117,24 @@ static void sh_written(uint64_t dst, uint64_t size) {
         if (g_sh_tab[i].addr && g_sh_tab[i].addr < dst + size && dst < g_sh_tab[i].addr + g_sh_tab[i].size) { sh_drop_slot(i); i--; }
 }
 
+// Both tables empty again once either is three quarters full. An address leaves only when something is written over it, and
+// each area puts its shaders somewhere else: 60 - 90 more a minute in a 30 min log, so all 16384 slots after some 3 - 4 hours
+// (an estimate). From then on a shader not in the table cost each of its draws a walk of every slot and a hash of its whole
+// code, never kept for want of a slot (Hammerlocke, 2300 draws a frame: 60 -> 22 fps until a restart). The shaders still in
+// use are hashed again at their next draw: ~400 in Hammerlocke, without a longer frame. Called between lists only: a lookup
+// must not lose its slot halfway.
+static void sh_forget_old(void) {
+    if (g_sh_used <= SH_TAB * 3 / 4 && g_sh_pages_used <= SH_PAGES * 3 / 4) return;
+    LOG("[vk] shader hashes: %d addresses in %d pages, starting over\n", g_sh_used, g_sh_pages_used);
+    memset(g_sh_tab, 0, sizeof g_sh_tab);
+    memset(g_sh_pages, 0, sizeof g_sh_pages);
+    g_sh_used = g_sh_pages_used = 0;
+    g_sh_lo = ~0ull;
+    g_sh_hi = 0;
+}
+
 static void sh_pump(void) {  // (start of each submitted list: the programs handed over since)
+    sh_forget_old();
     uint64_t a[256];
     pthread_mutex_lock(&g_sh_set_lock);
     int n = g_nsh_set < 256 ? g_nsh_set : 256;
@@ -2166,6 +2187,7 @@ static uint64_t stage_hash_rt(const NvnShaderStage *ss) {
         }
     }
     if (s >= 0) {
+        if (!g_sh_tab[s].addr) g_sh_used++;  // (else the same address with code of another size)
         g_sh_tab[s].addr = ss->code_addr, g_sh_tab[s].hash = h, g_sh_tab[s].size = ss->code_size;
         sh_pages_note(ss->code_addr, ss->code_size, +1);
         if (ss->code_addr < g_sh_lo) g_sh_lo = ss->code_addr;

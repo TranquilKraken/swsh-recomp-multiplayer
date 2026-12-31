@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **After some hours of play, big areas like Hammerlocke could run at a fraction of their speed until the game was
+  restarted.** Small places like a Pokémon Centre stayed fine. Every earlier version has it too.
+
+### For testers and developers
+- The table that remembers each shader's content by its address (`g_sh_tab`, `runtime/nvn/vulkan/exec.c`) only ever grew:
+  each new area puts its shaders at new addresses. Once its 16384 slots were taken, every draw with a shader not in it
+  searched the whole table and hashed the shader's code again. In Hammerlocke with a full table: 60 -> 22 fps.
+- Now it starts over at three quarters full, and so does the smaller table of 64 KB pages beside it (`sh_forget_old`). The
+  log says `[vk] shader hashes: N addresses in M pages, starting over`. In play that should be about every 3 hours
+  (estimated from a 30 minute log). Tested with tables filled on purpose, not yet in a real session that long.
+
 ## 0.6.1 (2026-12-28)
 
 ### Changed
