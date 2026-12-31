@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.2 (2026-12-31)
 
 ### Fixes
 - **After some hours of play, big areas like Hammerlocke could run at a fraction of their speed until the game was
